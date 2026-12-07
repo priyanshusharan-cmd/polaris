@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import clsx from "clsx";
 import { Menu, X } from "lucide-react";
 import { usePolaris } from "@/lib/store";
@@ -80,14 +80,15 @@ export function Nav() {
   const pathname = usePathname();
   const { role } = usePolaris();
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 24);
-    on();
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
+  // Glass builds up gradually over the first 300px of scroll instead of switching on.
+  const { scrollY } = useScroll();
+  const t = useTransform(scrollY, [0, 300], [0, 1], { clamp: true });
+  const blur = useTransform(t, (v) => `blur(${(v * 10).toFixed(2)}px) saturate(${100 + v * 80}%)`);
+  const bg = useTransform(t, (v) => `rgba(255,255,255,${(v * 0.035).toFixed(4)})`);
+  const shadow = useTransform(
+    t,
+    (v) => `inset 0 -1px 0 rgba(255,255,255,${(v * 0.12).toFixed(3)}), 0 10px 30px rgba(0,0,0,${(v * 0.12).toFixed(3)})`,
+  );
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -96,11 +97,13 @@ export function Nav() {
 
   return (
     <>
-      <header
-        className={clsx(
-          "fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow] duration-500",
-          scrolled || open ? "glass-bar" : "bg-transparent",
-        )}
+      <motion.header
+        className="fixed inset-x-0 top-0 z-50"
+        style={
+          open
+            ? { backgroundColor: "rgba(5,13,22,0.6)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" }
+            : { backgroundColor: bg, backdropFilter: blur, WebkitBackdropFilter: blur, boxShadow: shadow }
+        }
       >
         <div className="wrap">
         <nav className="flex h-[68px] items-center justify-between gap-6" aria-label="Main">
@@ -157,7 +160,7 @@ export function Nav() {
           </button>
         </nav>
         </div>
-      </header>
+      </motion.header>
 
       <AnimatePresence>
         {open && (
