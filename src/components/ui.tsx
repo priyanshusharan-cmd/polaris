@@ -7,6 +7,7 @@ import { Database, FileText, BookOpen, Image as ImageIcon, Lock } from "lucide-r
 import type { ResourceStatus, ResourceType } from "@/lib/types";
 import { statusLabel, statusTone } from "@/lib/workflow";
 import { photo, srcSet } from "@/data/photos";
+import { Magnetic, SplitReveal } from "./fx";
 
 /* ───────────────────────── Button ───────────────────────── */
 
@@ -35,17 +36,26 @@ export function Button({
   children: React.ReactNode;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const cls = clsx(btnBase, btnVariant[variant], className);
-  if (href) {
-    return (
-      <Link href={href} className={cls}>
-        {children}
-      </Link>
-    );
-  }
-  return (
+  const el = href ? (
+    <Link href={href} className={cls}>
+      {children}
+      {variant === "primary" && <Sheen />}
+    </Link>
+  ) : (
     <button className={cls} {...rest}>
       {children}
+      {variant === "primary" && <Sheen />}
     </button>
+  );
+  return variant === "quiet" || className?.includes("w-full") ? el : <Magnetic>{el}</Magnetic>;
+}
+
+/** Light sweep across primary buttons on hover */
+function Sheen() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+      <span className="absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/70 to-transparent opacity-0 transition-[transform,opacity] duration-700 ease-[var(--ease-out)] group-hover:translate-x-[300%] group-hover:opacity-100" />
+    </span>
   );
 }
 
@@ -200,8 +210,10 @@ export function PageHeader({
         <Enter>
           <p className="eyebrow">{eyebrow}</p>
         </Enter>
-        <Enter delay={0.06}>
-          <h1 className="display mt-5 max-w-[16ch] text-[clamp(44px,7vw,96px)]">{title}</h1>
+        <Enter delay={0.06} y={0}>
+          <h1 className="display mt-5 max-w-[16ch] text-[clamp(44px,7vw,96px)]">
+            {typeof title === "string" ? <SplitReveal segments={title} delay={0.1} /> : title}
+          </h1>
         </Enter>
         {lede && (
           <Enter delay={0.12}>
@@ -251,10 +263,4 @@ export function Stat({ value, label, className }: { value: React.ReactNode; labe
   );
 }
 
-export function formatNumber(n: number) {
-  return n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `${n}`;
-}
-
-export function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
+export { formatDate, formatNumber } from "@/lib/format";

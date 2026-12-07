@@ -5,12 +5,14 @@ import { PolarisProvider } from "@/lib/store";
 import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
 import { SmoothScroll } from "@/components/smooth-scroll";
+import { CursorGlow, IntroProvider, ScrollProgress } from "@/components/fx";
 
 const display = Instrument_Serif({ variable: "--font-display-face", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
 const sans = Geist({ variable: "--font-sans-face", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-mono-face", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://polaris-sih.vercel.app"),
   title: { default: "Polaris: India's polar science, brought to the surface", template: "%s · Polaris" },
   description:
     "Outreach portal and knowledge repository for India's polar science: expedition reports, datasets, publications, photographs and films, with tools to share them.",
@@ -31,10 +33,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           Skip to content
         </a>
         <PolarisProvider>
-          <SmoothScroll />
-          <Nav />
-          <main id="main">{children}</main>
-          <Footer />
+          <IntroProvider>
+            <SmoothScroll />
+            <ScrollProgress />
+            <CursorGlow />
+            <Nav />
+            <main id="main">{children}</main>
+            <Footer />
+          </IntroProvider>
         </PolarisProvider>
       </body>
     </html>

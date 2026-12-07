@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useRef } from "react";
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
-import { Arrow, Button, Enter } from "@/components/ui";
+import { Arrow, Button } from "@/components/ui";
+import { SplitReveal, useIntroDone } from "@/components/fx";
 import { photo } from "@/data/photos";
 import { photos } from "@/data/photos";
 
@@ -24,9 +25,23 @@ function useChapter(p: MotionValue<number>, [a, b, c, d]: [number, number, numbe
   return { opacity, y, pointerEvents };
 }
 
+function Rise({ go, delay = 0, className, children }: { go: boolean; delay?: number; className?: string; children: React.ReactNode }) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
+      animate={go ? { opacity: 1, y: 0, filter: "blur(0px)" } : undefined}
+      transition={{ duration: 0.9, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion() ?? false;
+  const go = useIntroDone();
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
 
   const intro = {
@@ -48,7 +63,7 @@ export function Hero() {
     <section ref={ref} aria-label="Introduction" className="relative h-[460vh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <div className="absolute inset-0">
-          <IcebergScene progress={p} still={reduced} fallback={<Still />} />
+          <IcebergScene progress={p} still={reduced} intro={go} fallback={<Still />} />
         </div>
         {/* readability scrim on the text side */}
         <div
@@ -59,28 +74,33 @@ export function Hero() {
         <div className="wrap relative flex h-full items-end pb-[12svh] md:items-center md:pb-0">
           {/* Chapter 0 — the hero */}
           <motion.div style={intro} className="absolute max-w-[640px] max-md:bottom-[10svh] max-md:pr-4">
-            <Enter>
+            <Rise go={go}>
               <p className="eyebrow">NCPOR · Polar outreach and knowledge portal</p>
-            </Enter>
-            <Enter delay={0.08}>
-              <h1 className="display mt-5 text-[clamp(48px,7.4vw,112px)]">
-                India&apos;s polar science, <em className="text-glacier">brought to the surface.</em>
-              </h1>
-            </Enter>
-            <Enter delay={0.16}>
+            </Rise>
+            <h1 className="display mt-5 text-[clamp(48px,7.4vw,112px)]">
+              <SplitReveal
+                start={go}
+                delay={0.1}
+                segments={[
+                  { text: "India's polar science, " },
+                  { text: "brought to the surface.", className: "italic text-glacier" },
+                ]}
+              />
+            </h1>
+            <Rise go={go} delay={0.55}>
               <p className="mt-6 max-w-[48ch] text-[17px] leading-relaxed text-frost">
                 Every expedition report, dataset, paper, photograph and film from 45 Antarctic expeditions since 1981,
                 in one archive that anyone can search and share.
               </p>
-            </Enter>
-            <Enter delay={0.24} className="mt-8 flex flex-wrap gap-3">
+            </Rise>
+            <Rise go={go} delay={0.7} className="mt-8 flex flex-wrap gap-3">
               <Button href="/archive/">
                 Search the archive <Arrow />
               </Button>
               <Button href="/expeditions/" variant="ghost">
                 Follow the expeditions
               </Button>
-            </Enter>
+            </Rise>
           </motion.div>
 
           {/* Chapter 1 */}

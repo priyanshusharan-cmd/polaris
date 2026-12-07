@@ -184,7 +184,8 @@ function sampleKeys(p: number, pos: THREE.Vector3, look: THREE.Vector3) {
 
 /* ───────────── scene ───────────── */
 
-function Scene({ progress, still }: { progress: MotionValue<number>; still: boolean }) {
+function Scene({ progress, still, intro }: { progress: MotionValue<number>; still: boolean; intro: boolean }) {
+  const introStart = useRef<number | null>(null);
   const { camera, scene, size } = useThree();
   const berg = useRef<THREE.Group>(null);
   const aurora = useRef<THREE.ShaderMaterial>(null);
@@ -248,7 +249,13 @@ function Scene({ progress, still }: { progress: MotionValue<number>; still: bool
     const p = progress.get();
     const narrow = size.width / size.height < 0.9;
 
+    // intro: the iceberg rises out of the water while the camera dollies in
+    if (intro && introStart.current === null) introStart.current = state.clock.elapsedTime;
+    const ip = still ? 1 : introStart.current === null ? 0 : smooth(0, 2.6, state.clock.elapsedTime - introStart.current);
+
     sampleKeys(p, tmpPos, tmpLook);
+    tmpPos.z += (1 - ip) * 4.5;
+    tmpPos.y += (1 - ip) * 1.2;
     if (narrow) tmpPos.z *= 1.55;
     if (!still) {
       tmpPos.x += state.pointer.x * 0.35;
@@ -269,7 +276,8 @@ function Scene({ progress, still }: { progress: MotionValue<number>; still: bool
     if (berg.current) {
       berg.current.rotation.y = t * 0.06 + p * 1.4;
       berg.current.position.x = narrow ? 0 : THREE.MathUtils.lerp(1.9, 1.5, smooth(0.3, 0.6, p));
-      berg.current.position.y = Math.sin(t * 0.6) * 0.04;
+      berg.current.position.y = Math.sin(t * 0.6) * 0.04 - (1 - ip) * 2.4;
+      berg.current.rotation.y += (1 - ip) * -1.2;
     }
     if (aurora.current) {
       aurora.current.uniforms.uTime.value = t;
@@ -390,10 +398,12 @@ function Scene({ progress, still }: { progress: MotionValue<number>; still: bool
 export default function IcebergScene({
   progress,
   still,
+  intro,
   fallback,
 }: {
   progress: MotionValue<number>;
   still: boolean;
+  intro: boolean;
   fallback: React.ReactNode;
 }) {
   return (
@@ -404,7 +414,7 @@ export default function IcebergScene({
       fallback={fallback}
       aria-hidden
     >
-      <Scene progress={progress} still={still} />
+      <Scene progress={progress} still={still} intro={intro} />
     </Canvas>
   );
 }
