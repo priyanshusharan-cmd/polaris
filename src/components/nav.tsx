@@ -98,18 +98,12 @@ export function Nav() {
     <>
       <header
         className={clsx(
-          "fixed inset-x-0 top-0 z-50 transition-[padding] duration-500 ease-[var(--ease-out)]",
-          scrolled || open ? "pt-3" : "pt-0",
+          "fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow] duration-500",
+          scrolled || open ? "glass-bar" : "bg-transparent",
         )}
       >
         <div className="wrap">
-        <nav
-          className={clsx(
-            "flex items-center justify-between gap-6 rounded-full transition-[height,padding,background-color,box-shadow] duration-500 ease-[var(--ease-out)]",
-            scrolled || open ? "liquid-glass h-[60px] pl-5 pr-2" : "h-[68px] px-0",
-          )}
-          aria-label="Main"
-        >
+        <nav className="flex h-[68px] items-center justify-between gap-6" aria-label="Main">
           <Link href="/" className="group flex min-h-11 items-center gap-2.5 text-ice" aria-label="Polaris home">
             <Logo className="h-7 w-7 transition-transform duration-500 ease-[var(--ease-out)] group-hover:rotate-45" />
             <span className="text-[17px] font-semibold tracking-[-0.02em]">Polaris</span>
