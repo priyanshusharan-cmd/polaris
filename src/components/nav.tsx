@@ -83,11 +83,11 @@ export function Nav() {
   // Glass builds up gradually over the first 300px of scroll instead of switching on.
   const { scrollY } = useScroll();
   const t = useTransform(scrollY, [0, 300], [0, 1], { clamp: true });
-  const blur = useTransform(t, (v) => `blur(${(v * 10).toFixed(2)}px) saturate(${100 + v * 80}%)`);
-  const bg = useTransform(t, (v) => `rgba(255,255,255,${(v * 0.035).toFixed(4)})`);
+  const blur = useTransform(t, (v) => `blur(${(v * 4).toFixed(2)}px) saturate(${100 + v * 60}%)`);
+  const bg = useTransform(t, (v) => `rgba(255,255,255,${(v * 0.012).toFixed(4)})`);
   const shadow = useTransform(
     t,
-    (v) => `inset 0 -1px 0 rgba(255,255,255,${(v * 0.12).toFixed(3)}), 0 10px 30px rgba(0,0,0,${(v * 0.12).toFixed(3)})`,
+    (v) => `inset 0 -1px 0 rgba(255,255,255,${(v * 0.1).toFixed(3)}), 0 10px 30px rgba(0,0,0,${(v * 0.06).toFixed(3)})`,
   );
 
   useEffect(() => setOpen(false), [pathname]);
