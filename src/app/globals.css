@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+/*
+  Polaris design tokens
+  Polar night ground, ice-white ink, glacial cyan + aurora green accents.
+  No violet anywhere in the page's own design.
+*/
+:root {
+  --night: #050d16;      /* page ground */
+  --deep: #081624;       /* raised ground */
+  --panel: #0c1e30;      /* cards */
+  --panel-2: #112840;    /* hovered cards / inputs */
+  --line: rgba(196, 228, 240, 0.12);
+  --line-strong: rgba(196, 228, 240, 0.24);
+  --ice: #eef6f9;        /* primary ink */
+  --frost: #a9c2cf;      /* secondary ink */
+  --mist: #6d8798;       /* muted ink */
+  --glacier: #7fd8ea;    /* accent 1 */
+  --aurora: #5cf2b0;     /* accent 2 */
+  --ember: #ff8a5c;      /* warnings / rejected */
+  --sun: #ffd166;        /* pending */
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@theme inline {
+  --color-night: var(--night);
+  --color-deep: var(--deep);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ice: var(--ice);
+  --color-frost: var(--frost);
+  --color-mist: var(--mist);
+  --color-glacier: var(--glacier);
+  --color-aurora: var(--aurora);
+  --color-ember: var(--ember);
+  --color-sun: var(--sun);
+  --font-sans: var(--font-sans-face);
+  --font-display: var(--font-display-face);
+  --font-mono: var(--font-mono-face);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-lg);
+  --ease-out-expo: var(--ease-out);
+}
+
+html {
+  background: var(--night);
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--night);
+  color: var(--ice);
+  font-family: var(--font-sans-face), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+::selection {
+  background: var(--glacier);
+  color: var(--night);
+}
+
+/* Lenis smooth scroll */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Layout helpers */
+.wrap {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 48px);
+}
+
+.display {
+  font-family: var(--font-display-face), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+.eyebrow {
+  font-family: var(--font-mono-face), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--glacier);
+}
+
+.mono {
+  font-family: var(--font-mono-face), ui-monospace, monospace;
+}
+
+/* Hairline grid ground used behind app pages */
+.grid-ground {
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 70%);
+}
+
+/* Focus ring */
+:focus-visible {
+  outline: 2px solid var(--glacier);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Skip link */
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: -60px;
+  z-index: 100;
+  background: var(--ice);
+  color: var(--night);
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: top 0.2s var(--ease-out);
+}
+.skip-link:focus {
+  top: 16px;
+}
+
+/* Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
