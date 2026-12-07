@@ -98,8 +98,10 @@ export function Nav() {
     <>
       <header
         className={clsx(
-          "fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,backdrop-filter] duration-300",
-          scrolled || open ? "border-b border-line bg-night/70 backdrop-blur-xl" : "border-b border-transparent",
+          "fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,box-shadow] duration-300",
+          "bg-[linear-gradient(180deg,rgba(238,246,249,0.10),rgba(238,246,249,0.03))] backdrop-blur-2xl backdrop-saturate-150",
+          "shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_32px_rgba(0,0,0,0.18)]",
+          scrolled || open ? "border-white/15" : "border-white/10",
         )}
       >
         <nav className="wrap flex h-[68px] items-center justify-between gap-6" aria-label="Main">
