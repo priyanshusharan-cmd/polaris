@@ -129,6 +129,21 @@ float vnoise(vec2 p){
 }
 float fbm4(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
 
+// Underwater the fog brightens toward the surface and sinks to near-black below.
+vec3 underFog(vec3 dir){ return mix(uFogColor * 0.18, uFogColor * 1.25, smoothstep(-0.75, 0.65, dir.y)); }
+// Water absorbs red first, then green: distant things go blue-green, then dark.
+vec3 absorb(vec3 c, float dist){ return c * exp(-dist * vec3(0.16, 0.045, 0.035)); }
+vec2 vor(vec2 p){
+  vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y));
+    vec2 o = vec2(hash21(i + g), hash21(i + g + 17.3));
+    float d = length(g + o - f);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return vec2(d1, d2);
+}
+
 vec3 aurora(vec3 d){
   if (d.y < 0.01) return vec3(0.0);
   float az = atan(d.x, -d.z);
@@ -230,7 +245,7 @@ void main(){
   vec3 d = normalize(vDir);
   vec3 col;
   if (uUnder > 0.5) {
-    col = mix(uFogColor * 0.22, uFogColor, smoothstep(-0.8, 0.0, d.y));
+    col = underFog(d);
   } else if (d.y < 0.0) {
     col = uHorizon;
   } else {
@@ -378,14 +393,28 @@ void main(){
     col = mix(col, uHorizon, smoothstep(25.0, 95.0, dist) * 0.85);
   } else {
     float depth = max(-vWorld.y, 0.0);
-    vec3 aqua = mix(vec3(0.06, 0.55, 0.6), vec3(0.01, 0.1, 0.18), smoothstep(0.0, 7.5, depth));
-    col = aqua * (0.35 + 0.75 * wrap) * (0.75 + 0.35 * abs(dot(n, normalize(vec3(0.3, 0.8, 0.5)))));
-    float c = caustic(vWorld.xz * 1.3, uTime) * smoothstep(-0.3, 0.7, n.y) * exp(-depth * 0.3);
-    col += vec3(0.25, 0.85, 0.9) * c * 0.55;
+    // melt scallops: shallow dimples that cover submerged ice, sampled on the two dominant planes
+    vec3 an = abs(sn);
+    vec2 sc1 = vor(vObj.xy * vec2(7.0, 4.2) + 3.0), sc2 = vor(vObj.zy * vec2(7.0, 4.2) - 7.0);
+    vec2 sc = mix(sc1, sc2, smoothstep(0.35, 0.65, an.x / (an.x + an.z + 1e-4)));
+    float rimS = smoothstep(0.0, 0.35, sc.y - sc.x);            // 0 on the ridge between dimples
+    float bowl = smoothstep(0.0, 0.55, sc.x);                     // 0 in the dimple centre
+    vec3 deep = vec3(0.012, 0.09, 0.15), shallow = vec3(0.1, 0.62, 0.68);
+    vec3 aqua = mix(shallow, deep, smoothstep(0.0, 8.5, depth));
+    float lit = (0.32 + 0.78 * wrap) * (0.75 + 0.35 * abs(dot(n, normalize(vec3(0.3, 0.8, 0.5)))));
+    col = aqua * lit * (0.86 + 0.14 * bowl) + vec3(0.04, 0.22, 0.25) * (1.0 - rimS) * exp(-depth * 0.2) * 0.08;
+    // light scattered inside the ice: it glows most just under the surface
+    col += vec3(0.04, 0.42, 0.48) * exp(-depth * 0.32) * (0.45 + 0.55 * wrap) * 0.55;
+    float up = smoothstep(-0.4, 0.8, n.y);
+    float c1 = caustic(vWorld.xz * 1.1 + n.xz * 0.6, uTime);
+    float c2 = caustic(vWorld.xz * 2.6 - 3.0, uTime * 1.3);
+    float cst = (c1 * 0.7 + c2 * 0.45) * up * exp(-depth * 0.26);
+    col += vec3(0.22, 0.8, 0.82) * cst * 0.7 + vec3(0.0, 0.08, 0.12) * cst;
     col += vec3(0.05, 0.45, 0.55) * back * 0.5 * exp(-depth * 0.15);
-    col += vec3(0.02, 0.2, 0.24) * rim * 0.8;
-    col *= 0.85 + 0.3 * (0.5 + 0.5 * sin(vObj.y * 9.0 + fbm4(vObj.xz * 2.0) * 5.0));
-    col = mix(uFogColor, col, exp(-dist / uClarity));
+    col += vec3(0.02, 0.22, 0.26) * rim * 0.75;
+    col *= 0.88 + 0.24 * (0.5 + 0.5 * sin(vObj.y * 9.0 + fbm4(vObj.xz * 2.0) * 5.0));
+    col = absorb(col, dist);
+    col = mix(underFog(-V), col, exp(-dist / uClarity));
   }
   gl_FragColor = vec4(col, 1.0);
   ${OUT}
@@ -451,42 +480,79 @@ void main(){
   p.y += sin(uTime * 0.15 + aSeed * 12.0) * 0.25 - mod(uTime * 0.03 * aSeed, 1.0) * 0.4;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = uPx * (0.25 + aSeed * 0.5) / -mv.z;
-  vA = uUnder * smoothstep(30.0, 4.0, -mv.z) * (0.35 + 0.65 * aSeed);
+  float z = -mv.z;
+  gl_PointSize = uPx * (0.22 + aSeed * 0.45) / z * (1.0 + 2.2 * smoothstep(2.2, 0.4, z));
+  vA = uUnder * smoothstep(26.0, 3.0, z) * (0.3 + 0.7 * aSeed) * mix(0.35, 1.0, exp(-max(-p.y, 0.0) * 0.18))
+     * mix(1.0, 0.25, smoothstep(2.2, 0.4, z));
 }
 `;
 const snowFrag = /* glsl */ `
 varying float vA;
 void main(){
   float d = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.1, d) * vA;
-  gl_FragColor = vec4(vec3(0.5, 0.75, 0.8) * a * 0.6, a);
+  float a = smoothstep(0.5, 0.05, d) * vA;
+  gl_FragColor = vec4(vec3(0.55, 0.78, 0.8) * a * 0.55, a);
 }
 `;
+// One bubble per point. Streams leave the submerged ice and climb to the surface,
+// speeding up, swelling as the pressure drops, and spiralling more as they grow.
 const bubbleVert = /* glsl */ `
 ${COMMON}
-attribute float aSeed;
-uniform float uPx; uniform float uBubbles;
-varying float vA;
+attribute float aSeed; attribute float aSize;
+uniform float uPx;
+varying float vA; varying float vR;
 void main(){
-  vec3 p = position;
-  float cycle = mod(uTime * (0.35 + aSeed * 0.5) + aSeed * 7.0, 1.0);
-  p.y = mix(-3.2, -0.05, cycle);
-  p.x += sin(uTime * 3.0 + aSeed * 30.0) * 0.04 * (1.0 + cycle);
+  vec3 o = position;
+  float speed = 0.05 + aSeed * 0.05;
+  float cyc = fract(uTime * speed + aSeed * 13.7);
+  float h = -o.y + 0.1;
+  vec3 p = o;
+  p.y = o.y + h * pow(cyc, 1.35);
+  float sway = 0.025 + 0.11 * cyc;
+  float w = uTime * (2.2 + aSeed * 2.4) + aSeed * 40.0;
+  p.x += sin(w) * sway; p.z += cos(w * 0.9) * sway;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = uPx * (0.18 + aSeed * aSeed * 0.75) / -mv.z;
-  vA = uBubbles * uUnder * smoothstep(0.0, 0.1, cycle) * smoothstep(1.0, 0.85, cycle);
+  float r = aSize * (0.55 + 0.75 * cyc);
+  gl_PointSize = clamp(uPx * r / -mv.z, 1.0, 64.0);
+  vR = gl_PointSize;
+  float dist = length(cameraPosition - p);
+  vA = uUnder * smoothstep(0.0, 0.06, cyc) * smoothstep(1.0, 0.94, cyc) * exp(-dist / uClarity) * smoothstep(0.25, 1.0, dist);
 }
 `;
-const bubbleFrag = /* glsl */ `
-varying float vA;
+// The burst is placed in view space so it always fills the lens as the camera dives or surfaces.
+const burstVert = /* glsl */ `
+${COMMON}
+attribute float aSeed; attribute float aSize;
+uniform float uPx; uniform float uBurst; uniform float uBurstT;
+varying float vA; varying float vR;
 void main(){
-  float d = length(gl_PointCoord - 0.5);
-  float ring = smoothstep(0.5, 0.42, d) * smoothstep(0.26, 0.4, d);
-  float spot = smoothstep(0.14, 0.0, length(gl_PointCoord - vec2(0.36, 0.34)));
-  float a = (ring * 0.9 + spot) * vA;
-  gl_FragColor = vec4(vec3(0.6, 0.9, 0.95) * a, a);
+  vec3 o = position;
+  float t = uBurstT * (0.7 + aSeed * 0.8);
+  vec3 p = o + vec3(sin(uTime * 3.0 + aSeed * 50.0) * 0.06, t * (1.6 + aSeed * 2.4), 0.0);
+  vec4 mv = vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp(uPx * aSize * 1.4 / -mv.z, 1.0, 90.0);
+  vR = gl_PointSize;
+  vA = uBurst * uUnder * smoothstep(0.0, 0.25, -mv.z) * (0.5 + 0.5 * aSeed);
+}
+`;
+// Lit from above: a bright rim on the top edge, a tight highlight, a dim focused spot underneath.
+const bubbleFrag = /* glsl */ `
+varying float vA; varying float vR;
+void main(){
+  vec2 q = gl_PointCoord - 0.5; q.y = -q.y;
+  float d = length(q) * 2.0;
+  if (d > 1.0) discard;
+  float aa = 2.0 / max(vR, 2.0);
+  float edge = smoothstep(1.0, 1.0 - aa * 1.5, d) * smoothstep(0.62, 0.95, d);
+  float topLit = 0.35 + 0.65 * smoothstep(-0.6, 0.8, q.y * 2.0);
+  float spec = smoothstep(0.22, 0.0, length(q - vec2(-0.14, 0.2)));
+  float focus = smoothstep(0.28, 0.0, length(q - vec2(0.05, -0.26))) * 0.35;
+  float fill = (1.0 - d) * 0.06;
+  float a = (edge * topLit * 0.85 + spec * 0.9 + focus + fill) * vA;
+  if (vR < 3.0) a = smoothstep(1.0, 0.0, d) * vA * 0.55;
+  gl_FragColor = vec4(vec3(0.72, 0.94, 0.98) * a, a);
 }
 `;
 
@@ -555,6 +621,7 @@ const FOG_TOP = new THREE.Color("#06506a");
 const FOG_DEEP = new THREE.Color("#021a26");
 const BERG_POS = new THREE.Vector3(0, 0, 0);
 const BERG_SCALE = 1.15;
+const BERG_SCALE_V = new THREE.Vector3().setScalar(BERG_SCALE);
 
 function Scene({ progress, still, intro }: { progress: MotionValue<number>; still: boolean; intro: boolean }) {
   const { camera, size, gl } = useThree();
@@ -597,12 +664,13 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
       side: THREE.DoubleSide,
     });
     const ice = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: iceVert, fragmentShader: iceFrag });
-    const extra = { uReveal: { value: 0 }, uRise: { value: 0 }, uPx: { value: 300 }, uBubbles: { value: 0 } };
+    const extra = { uReveal: { value: 0 }, uRise: { value: 0 }, uPx: { value: 300 }, uBurst: { value: 0 }, uBurstT: { value: 0 } };
     const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } as const;
     const nodes = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: nodeVert, fragmentShader: nodeFrag, ...add });
     const links = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: linkVert, fragmentShader: linkFrag, ...add });
     const snow = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: snowVert, fragmentShader: snowFrag, ...add });
     const bubbles = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: bubbleVert, fragmentShader: bubbleFrag, ...add });
+    const burst = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: burstVert, fragmentShader: bubbleFrag, ...add });
     const shafts = new THREE.ShaderMaterial({
       uniforms: { ...U, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamDepth: { value: 0 } },
       vertexShader: shaftVert,
@@ -610,7 +678,7 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
       ...add,
       depthTest: false,
     });
-    return { sky, water, ice, nodes, links, snow, bubbles, shafts, extra };
+    return { sky, water, ice, nodes, links, snow, bubbles, burst, shafts, extra };
   }, [U, bergR]);
 
   /* nodes sampled from the submerged surface, linked to their nearest neighbours */
@@ -618,7 +686,7 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
     const rand = rng(7);
     const p = berg.attributes.position;
     const nrm = berg.attributes.normal;
-    const m = new THREE.Matrix4().compose(BERG_POS, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, 0)), new THREE.Vector3().setScalar(BERG_SCALE));
+    const m = new THREE.Matrix4().compose(BERG_POS, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, 0)), BERG_SCALE_V);
     const pts: THREE.Vector3[] = [];
     const v = new THREE.Vector3(), n = new THREE.Vector3();
     for (let i = 0; i < p.count && pts.length < 170; i++) {
@@ -675,11 +743,39 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
       g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
       return g;
     };
+    // bubble streams start on the submerged ice, pushed just off the surface
+    const bp = berg.attributes.position, bn = berg.attributes.normal;
+    const m = new THREE.Matrix4().compose(BERG_POS, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, 0)), BERG_SCALE_V);
+    const nm = new THREE.Matrix3().getNormalMatrix(m);
+    const vents: THREE.Vector3[] = [];
+    const v = new THREE.Vector3(), n = new THREE.Vector3();
+    while (vents.length < 34) {
+      const j = Math.floor(rand() * bp.count);
+      v.fromBufferAttribute(bp, j);
+      n.fromBufferAttribute(bn, j);
+      if (v.y > -0.25 || v.y < -1.9 || n.y > 0.5) continue;
+      const w = v.clone().applyMatrix4(m);
+      vents.push(w.addScaledVector(n.applyMatrix3(nm).normalize(), 0.12));
+    }
+    const sized = (g: THREE.BufferGeometry, f: () => number) => {
+      const c = g.attributes.position.count;
+      g.setAttribute("aSize", new THREE.BufferAttribute(Float32Array.from({ length: c }, f), 1));
+      return g;
+    };
+    // mostly fine fizz, a few big wobbling bubbles
+    const bubbleSize = () => 0.35 + Math.pow(rand(), 4) * 1.6;
     return {
       snow: make(1400, () => [(rand() - 0.5) * 22, -0.3 - rand() * 11, -6 + rand() * 22]),
-      bubbles: make(240, () => [-0.6 + rand() * 4.2, 0, 3.6 + rand() * 3.2]),
+      bubbles: sized(
+        make(520, (i) => {
+          const o = vents[i % vents.length];
+          return [o.x + (rand() - 0.5) * 0.05, o.y, o.z + (rand() - 0.5) * 0.05];
+        }),
+        bubbleSize,
+      ),
+      burst: sized(make(260, () => [(rand() - 0.5) * 3.2, -1.6 - rand() * 1.4, -0.35 - Math.pow(rand(), 1.6) * 3.2]), () => 0.12 + Math.pow(rand(), 3) * 0.7),
     };
-  }, []);
+  }, [berg]);
 
   const shaftGeo = useMemo(() => new THREE.PlaneGeometry(2, 2), []);
   const tmp = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), c: new THREE.Color() }), []);
@@ -743,7 +839,10 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
 
     mats.extra.uReveal.value = smooth(0.5, 0.74, p);
     mats.extra.uRise.value = smooth(0.76, 1.0, p);
-    mats.extra.uBubbles.value = smooth(0.27, 0.3, p) * (1 - smooth(0.36, 0.46, p)) + smooth(0.8, 0.84, p) * (1 - smooth(0.88, 0.9, p));
+    const down = smooth(0.282, 0.295, p) * (1 - smooth(0.32, 0.38, p));
+    const upB = smooth(0.84, 0.855, p) * (1 - smooth(0.875, 0.888, p));
+    mats.extra.uBurst.value = Math.max(down, upB);
+    mats.extra.uBurstT.value = p < 0.6 ? smooth(0.282, 0.38, p) : smooth(0.84, 0.888, p);
     mats.extra.uPx.value = h * gl.getPixelRatio() * 0.09;
     mats.shafts.uniforms.uInvProj.value.copy(cam.projectionMatrixInverse);
     mats.shafts.uniforms.uCamWorld.value.copy(cam.matrixWorld);
@@ -758,7 +857,7 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
         <sphereGeometry args={[150, 48, 24]} />
       </mesh>
       <mesh geometry={ocean} material={mats.water} position={[0, 0, 4]} frustumCulled={false} />
-      <mesh geometry={berg} material={mats.ice} position={BERG_POS} rotation={[0, 0.4, 0]} scale={BERG_SCALE} />
+      <mesh geometry={berg} material={mats.ice} position={BERG_POS} rotation={[0, 0.4, 0]} scale={BERG_SCALE_V} />
       {/* distant bergs: one pinnacle, one tabular, one small */}
       <mesh geometry={berg} material={mats.ice} position={[-16, 0, -34]} rotation={[0, 2.1, 0]} scale={[1.1, 0.9, 1.1]} />
       <mesh geometry={berg} material={mats.ice} position={[26, 0, -52]} rotation={[0, -1.2, 0]} scale={[2.4, 0.55, 1.8]} />
@@ -767,6 +866,7 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
       <lineSegments geometry={network.lg} material={mats.links} frustumCulled={false} />
       <points geometry={particles.snow} material={mats.snow} frustumCulled={false} />
       <points geometry={particles.bubbles} material={mats.bubbles} frustumCulled={false} />
+      <points geometry={particles.burst} material={mats.burst} frustumCulled={false} />
       <mesh geometry={shaftGeo} material={mats.shafts} renderOrder={10} frustumCulled={false} />
     </>
   );
