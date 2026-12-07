@@ -42,6 +42,12 @@ export function Studio() {
 function StudioInner() {
   const { resources, posts, role, addPost, updatePost } = usePolaris();
   const reduce = useReducedMotion();
+  const rv = (delay: number) => ({
+    initial: reduce ? false : { opacity: 0, y: 28 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, amount: 0.15 },
+    transition: { duration: 0.9, delay, ease },
+  } as const);
   const params = useSearchParams();
   const published = useMemo(() => resources.filter((r) => r.status === "published"), [resources]);
   const [q, setQ] = useState("");
@@ -131,8 +137,8 @@ function StudioInner() {
     <div className="wrap pb-24">
       <div className="grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)_400px]">
         {/* picker */}
-        <section aria-labelledby="pick" className="min-w-0">
-          <h2 id="pick" className="eyebrow">1 · Pick a resource</h2>
+        <motion.section aria-labelledby="pick" className="min-w-0" {...rv(0)}>
+          <h2 id="pick" className="eyebrow">Pick a resource</h2>
           <div className="relative mt-3">
             <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mist" aria-hidden />
             <label htmlFor="rq" className="sr-only">Search published resources</label>
@@ -149,7 +155,7 @@ function StudioInner() {
                     </span>
                     <span className="min-w-0">
                       <span className="line-clamp-2 text-[13px] leading-snug text-ice">{x.title}</span>
-                      <span className="mono text-[10px] uppercase tracking-[0.08em] text-mist">{x.type}</span>
+                      <span className="tabular text-xs text-mist">{x.type}</span>
                     </span>
                   </button>
                 </li>
@@ -157,11 +163,11 @@ function StudioInner() {
             })}
             {list.length === 0 && <li className="p-4 text-[14px] text-mist">No match for that search.</li>}
           </ul>
-        </section>
+        </motion.section>
 
         {/* editor */}
-        <section aria-labelledby="ed" className="min-w-0">
-          <h2 id="ed" className="eyebrow">2 · Write the post</h2>
+        <motion.section aria-labelledby="ed" className="min-w-0" {...rv(0.1)}>
+          <h2 id="ed" className="eyebrow">Write the post</h2>
           <div role="tablist" aria-label="Channel" className="mt-3 flex gap-1 overflow-x-auto rounded-full border border-line bg-night/60 p-1">
             {channels.map((c) => {
               const Icon = channelIcon[c];
@@ -177,8 +183,8 @@ function StudioInner() {
           </div>
           <div className="mt-4">
             <div className="mb-2 flex items-baseline justify-between gap-3">
-              <label htmlFor="post" className="text-sm font-medium text-ice">Post text · {meta.label} · {tones[tone]} tone</label>
-              <span className={clsx("mono text-[12px] transition-colors", over ? "text-ember" : "text-mist")} aria-live="polite">
+              <label htmlFor="post" className="text-sm font-medium text-ice">Post text for {meta.label}, {tones[tone]} tone</label>
+              <span className={clsx("tabular text-xs transition-colors", over ? "text-ember" : "text-mist")} aria-live="polite">
                 {full.length}{meta.limit ? ` / ${meta.limit}` : ""}
               </span>
             </div>
@@ -197,7 +203,7 @@ function StudioInner() {
 
           {/* actions */}
           <div className="mt-6 rounded-[var(--radius-lg)] border border-line bg-panel/60 p-4">
-            <h3 className="text-sm font-medium text-ice">3 · Send it out</h3>
+            <h3 className="text-sm font-medium text-ice">Send it out</h3>
             {role !== "admin" ? (
               <div className="mt-3"><GatePanel need="admin" compact /></div>
             ) : (
@@ -223,10 +229,10 @@ function StudioInner() {
               </div>
             )}
           </div>
-        </section>
+        </motion.section>
 
         {/* preview */}
-        <section aria-labelledby="pv" className="min-w-0">
+        <motion.section aria-labelledby="pv" className="min-w-0" {...rv(0.2)}>
           <h2 id="pv" className="eyebrow">Live preview</h2>
           <div className="mt-3 xl:sticky xl:top-24">
             <AnimatePresence mode="wait" initial={false}>
@@ -235,14 +241,14 @@ function StudioInner() {
               </motion.div>
             </AnimatePresence>
           </div>
-        </section>
+        </motion.section>
       </div>
 
       {/* queue */}
-      <section aria-labelledby="qu" className="mt-16">
+      <motion.section aria-labelledby="qu" className="mt-16" {...rv(0)}>
         <h2 id="qu" className="eyebrow">Post queue</h2>
         <div className="mt-4 overflow-hidden rounded-[var(--radius-lg)] border border-line bg-panel/50">
-          <div className="mono hidden grid-cols-[150px_minmax(0,1fr)_170px_120px_260px] gap-4 border-b border-line px-5 py-3 text-[11px] uppercase tracking-[0.1em] text-mist md:grid" aria-hidden>
+          <div className="tabular hidden grid-cols-[150px_minmax(0,1fr)_170px_120px_260px] gap-4 border-b border-line px-5 py-3 text-xs text-mist md:grid" aria-hidden>
             <span>Channel</span><span>Resource</span><span>When</span><span>Status</span><span>Actions</span>
           </div>
           {posts.length === 0 ? (
@@ -258,8 +264,8 @@ function StudioInner() {
                     <motion.li key={p.id} layout={!reduce} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease }} className="grid gap-3 border-b border-line px-5 py-4 last:border-b-0 md:grid-cols-[150px_minmax(0,1fr)_170px_120px_260px] md:items-center md:gap-4">
                       <span className="flex items-center gap-2 text-[14px] text-ice"><Icon size={17} className="text-glacier" aria-hidden />{channelMeta[p.channel].label.replace(" community post", "")}</span>
                       <span className="truncate text-[14px] text-frost">{res?.title ?? p.resourceId}</span>
-                      <span className="mono text-[12px] text-mist">{new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-                      <span><span className={clsx("mono inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] uppercase tracking-[0.08em]", pill[p.status])}><span className="h-1.5 w-1.5 rounded-full bg-current" />{p.status}</span></span>
+                      <span className="tabular text-xs text-mist">{new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                      <span><span className={clsx("tabular inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs", pill[p.status])}><span className="h-1.5 w-1.5 rounded-full bg-current" />{p.status}</span></span>
                       <span className="flex flex-wrap gap-2">
                         {p.status === "scheduled" && role === "admin" ? (
                           <>
@@ -267,7 +273,7 @@ function StudioInner() {
                             <Button variant="quiet" onClick={() => updatePost(p.id, { status: "failed" })}>Cancel post</Button>
                           </>
                         ) : (
-                          <span className="text-[12px] text-mist">{p.status === "scheduled" ? "Admin only" : "No actions"}</span>
+                          <span className="text-xs text-mist">{p.status === "scheduled" ? "Admin only" : "No actions"}</span>
                         )}
                       </span>
                     </motion.li>
@@ -277,7 +283,7 @@ function StudioInner() {
             </ul>
           )}
         </div>
-      </section>
+      </motion.section>
     </div>
   );
 }

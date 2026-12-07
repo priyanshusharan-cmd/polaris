@@ -8,7 +8,6 @@ export default function ExpeditionsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Expeditions"
         title="Every season on the ice"
         lede="Antarctic voyages, Arctic summers and Himalayan campaigns, newest first. Open one to see what it brought back and jump to its records in the archive."
       />

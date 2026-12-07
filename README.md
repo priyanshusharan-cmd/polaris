@@ -2,6 +2,8 @@
 
 **India's polar science, brought to the surface.**
 
+Live site: https://priyanshusharan-cmd.github.io/polaris/
+
 Polaris is an outreach portal and knowledge repository for the National Centre for Polar and Ocean Research (NCPOR, Ministry of Earth Sciences). It archives expedition reports, scientific datasets, publications, photographs and films, and turns approved work into posts for the website and social media.
 
 Built for Smart India Hackathon problem statement **SIH26063: Integrated Polar Science Outreach, Knowledge Repository and Media Dissemination Portal**, as the OOM (Object Oriented Modelling, 23CS5PCOOM) mini project at B.M.S. College of Engineering, Dept. of CSE.

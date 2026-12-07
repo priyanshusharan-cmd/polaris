@@ -64,8 +64,7 @@ function NotFound({ unpublished }: { unpublished: boolean }) {
   return (
     <section className="wrap grid min-h-[70vh] place-items-center pt-36 pb-24 text-center">
       <Enter>
-        <p className="eyebrow">Archive record</p>
-        <h1 className="display mt-5 text-[clamp(40px,6vw,80px)]">{unpublished ? "Not published yet" : "We could not find that record"}</h1>
+        <h1 className="display mt-5 text-[clamp(34px,4.6vw,68px)]">{unpublished ? "Not published yet" : "We could not find that record"}</h1>
         <p className="mx-auto mt-5 max-w-[48ch] text-frost">
           {unpublished
             ? "This resource is still moving through review. It appears here once an administrator publishes it."
@@ -139,7 +138,7 @@ function Detail({ r, all }: { r: Resource; all: Resource[] }) {
         <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div>
             <Enter delay={0.1}>
-              <h1 className="display text-[clamp(38px,5.4vw,76px)]">{r.title}</h1>
+              <h1 className="display text-[clamp(34px,4.6vw,68px)]">{r.title}</h1>
             </Enter>
             <Enter delay={0.18}>
               <p className="mt-6 text-lg text-ice">{r.authors.join(", ")}</p>
@@ -148,7 +147,7 @@ function Detail({ r, all }: { r: Resource; all: Resource[] }) {
                 {exp && (
                   <li>
                     <Link href="/expeditions/" className="underline decoration-line-strong underline-offset-4 transition-colors hover:text-ice hover:decoration-glacier">
-                      {exp.name} · {regionLabel[exp.region]}
+                      {exp.name}, {regionLabel[exp.region]}
                     </Link>
                   </li>
                 )}
@@ -157,7 +156,7 @@ function Detail({ r, all }: { r: Resource; all: Resource[] }) {
                   {restricted ? "Restricted access" : "Open access"}
                 </li>
                 <li className="inline-flex items-center gap-1.5">
-                  <Eye size={14} aria-hidden /> {formatNumber(r.views)} views · {formatNumber(r.downloads)} downloads
+                  <Eye size={14} aria-hidden /> {formatNumber(r.views)} views, {formatNumber(r.downloads)} downloads
                 </li>
               </ul>
             </Enter>

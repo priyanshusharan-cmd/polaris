@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import clsx from "clsx";
-import { ArrowRight, ChevronLeft, ChevronRight, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
 import { formatDate, PageHeader } from "@/components/ui";
 import { usePolaris } from "@/lib/store";
 import { photo, srcSet } from "@/data/photos";
@@ -65,12 +65,7 @@ export function GalleryView() {
   return (
     <>
       <PageHeader
-        eyebrow="Media gallery"
-        title={
-          <>
-            The poles, as the team <em>saw</em> them
-          </>
-        }
+        title="The poles, as the team saw them"
         lede="Photographs and films from Antarctica, the Arctic and the Himalaya. Open one to see it large, with credit and a link to its archive record."
       >
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter the gallery">
@@ -111,20 +106,20 @@ export function GalleryView() {
             No published films yet. Switch to All to see every photograph.
           </p>
         ) : (
-          <motion.ul key={filter} className="columns-1 gap-4 sm:columns-2 lg:columns-3" initial="hide" animate="show" variants={{ show: { transition: { staggerChildren: reduce ? 0 : 0.04 } } }}>
+          <ul key={filter} className="columns-1 gap-4 sm:columns-2 lg:columns-3">
             {shown.map((r, i) => (
               <motion.li
                 key={r.id}
                 className="mb-4 break-inside-avoid"
-                variants={{
-                  hide: { opacity: 0, y: reduce ? 0 : 24 },
-                  show: { opacity: 1, y: 0, transition: { type: "spring", duration: 0.6, bounce: 0.1 } },
-                }}
+                initial={reduce ? false : { opacity: 0, y: 40, filter: "blur(8px)" }}
+                whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.9, delay: (i % 3) * 0.1, ease }}
               >
                 <Tile r={r} ratio={ratios[i % ratios.length]} onOpen={() => open(r.id)} hidden={openId === r.id} reduce={!!reduce} />
               </motion.li>
             ))}
-          </motion.ul>
+          </ul>
         )}
       </section>
 
@@ -178,7 +173,7 @@ function Tile({ r, ratio, onOpen, hidden, reduce }: { r: Resource; ratio: string
             <Play size={20} fill="currentColor" className="translate-x-0.5" />
           </span>
           {r.type === "media" && r.durationSec ? (
-            <span className="mono absolute right-3 top-3 rounded-full bg-night/70 px-2.5 py-1 text-[11px] text-ice backdrop-blur">{formatDuration(r.durationSec)}</span>
+            <span className="tabular absolute right-3 top-3 rounded-full bg-night/70 px-2.5 py-1 text-xs text-ice backdrop-blur">{formatDuration(r.durationSec)}</span>
           ) : null}
         </>
       )}
@@ -286,7 +281,7 @@ function Lightbox({
         transition={{ duration: 0.4, delay: 0.1, ease }}
         className="shrink-0 border-t border-line bg-deep/80 p-5 lg:w-[360px] lg:border-l lg:border-t-0 lg:p-8 lg:pt-20"
       >
-        <p className="mono text-xs text-mist">
+        <p className="tabular text-xs text-mist">
           {index + 1} / {total}
         </p>
         <h2 className="display mt-3 text-3xl lg:text-4xl">{r.title}</h2>
@@ -305,7 +300,6 @@ function Lightbox({
           className="group mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-ice px-5 text-[15px] font-medium text-night transition-[transform,background-color] duration-200 hover:bg-white active:scale-[0.97] lg:w-auto"
         >
           Open the archive record
-          <ArrowRight size={16} aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5" />
         </Link>
       </motion.aside>
 

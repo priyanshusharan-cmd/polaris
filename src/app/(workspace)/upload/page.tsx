@@ -9,7 +9,6 @@ export default function UploadPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Researcher · Upload"
         title="Add to the repository"
         lede="Describe the work, attach the file, set access, and send it to the review queue. An admin checks it before it appears in the archive."
       />

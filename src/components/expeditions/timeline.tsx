@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ChevronDown } from "lucide-react";
-import { Arrow, Card, Photo } from "@/components/ui";
+import { Card, Photo } from "@/components/ui";
+import { ClipReveal } from "@/components/fx";
 import { Count, DrawUnderline, Sweep } from "@/components/home/fx";
 import { publishedResources } from "@/data/resources";
 import { stationById } from "@/data/stations";
@@ -37,32 +38,34 @@ function Item({ e }: { e: Expedition }) {
         aria-hidden
         className="absolute left-0 top-2 h-2 w-2 rounded-full bg-glacier shadow-[0_0_0_4px_var(--night)] md:-left-[17px]"
       />
-      <p className="mono mb-3 text-xs uppercase tracking-[0.12em] text-glacier md:absolute md:-left-[170px] md:top-0 md:w-[140px] md:text-right">
+      <p className="tabular mb-3 text-xs text-glacier md:absolute md:-left-[170px] md:top-0 md:w-[140px] md:text-right">
         {e.season}
       </p>
       <Card className="bg-panel">
         <div className="grid md:grid-cols-[280px_1fr]">
-          <Photo base={e.cover} alt={`${e.code} expedition: ${station?.name ?? "polar"} field site`} className="h-48 md:h-full md:min-h-[260px]" sizes="(max-width: 768px) 100vw, 280px" />
+          <ClipReveal className="h-48 md:h-full md:min-h-[260px]">
+            <Photo base={e.cover} alt={`${e.code} expedition: ${station?.name ?? "polar"} field site`} className="h-full w-full" sizes="(max-width: 768px) 100vw, 280px" />
+          </ClipReveal>
           <div className="flex flex-col p-5 md:p-7">
-            <p className="mono text-xs text-mist">
-              {e.code} <span className="mx-1">·</span> {regionLabel[e.region]}
+            <p className="tabular text-xs text-mist">
+              {e.code}, {regionLabel[e.region]}
             </p>
             <h3 className="display mt-2 text-[clamp(26px,2.6vw,36px)] leading-[1.05]">{e.name}</h3>
             <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
               <div>
-                <dt className="mono text-[11px] uppercase tracking-[0.08em] text-mist">Station</dt>
+                <dt className="tabular text-xs text-mist">Station</dt>
                 <dd className="mt-0.5 text-ice">{station?.name}</dd>
               </div>
               <div>
-                <dt className="mono text-[11px] uppercase tracking-[0.08em] text-mist">Vessel</dt>
+                <dt className="tabular text-xs text-mist">Vessel</dt>
                 <dd className="mt-0.5 text-ice">{e.vessel ?? "Shore based"}</dd>
               </div>
               <div>
-                <dt className="mono text-[11px] uppercase tracking-[0.08em] text-mist">Members</dt>
+                <dt className="tabular text-xs text-mist">Members</dt>
                 <dd className="mt-0.5 text-ice">{e.members}</dd>
               </div>
               <div>
-                <dt className="mono text-[11px] uppercase tracking-[0.08em] text-mist">Leader</dt>
+                <dt className="tabular text-xs text-mist">Leader</dt>
                 <dd className="mt-0.5 text-ice">{e.leader}</dd>
               </div>
             </dl>
@@ -118,7 +121,6 @@ function Item({ e }: { e: Expedition }) {
                         Browse {e.code} resources
                         <DrawUnderline />
                       </span>
-                      <Arrow />
                     </Link>
                   </div>
                 </motion.div>
@@ -133,9 +135,18 @@ function Item({ e }: { e: Expedition }) {
 }
 
 export function Timeline({ items }: { items: Expedition[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 70%", "end 60%"] });
+  const scaleY = useTransform(scrollYProgress, [0, 1], [0, 1]);
   return (
-    <div className="relative md:pl-[170px]">
+    <div ref={ref} className="relative md:pl-[170px]">
       <span aria-hidden className="absolute bottom-0 left-[3px] top-2 w-px bg-line md:left-[157px]" />
+      <motion.span
+        aria-hidden
+        className="absolute bottom-0 left-[3px] top-2 w-px origin-top bg-glacier/70 md:left-[157px]"
+        style={reduced ? undefined : { scaleY }}
+      />
       <ul className="relative">
         <AnimatePresence mode="popLayout" initial={false}>
           {items.map((e) => (

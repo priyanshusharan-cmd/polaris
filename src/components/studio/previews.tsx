@@ -36,12 +36,12 @@ function Img({ r, className }: { r: Resource; className: string }) {
   return r.cover ? <img src={photo(r.cover, 960)} alt="" className={`object-cover ${className}`} /> : <div className={`bg-panel-2 ${className}`} />;
 }
 
-const Name = () => <span className="text-[14px] font-semibold text-ice">NCPOR · Polar Outreach</span>;
+const Name = () => <span className="text-[14px] font-semibold text-ice">NCPOR Polar Outreach</span>;
 
 export function PostPreview({ channel, text, r }: { channel: Channel; text: string; r: Resource }) {
   const e = fakeEngagement(r, channel);
   const body = <Rich text={text || " "} />;
-  const row = "mono flex items-center gap-5 text-[12px] text-mist";
+  const row = "tabular flex items-center gap-5 text-xs text-mist";
   if (channel === "instagram")
     return (
       <article className="overflow-hidden rounded-[var(--radius-lg)] border border-line bg-night">
@@ -49,7 +49,7 @@ export function PostPreview({ channel, text, r }: { channel: Channel; text: stri
           <Avatar size={34} />
           <div className="min-w-0 leading-tight">
             <Name />
-            <p className="text-[12px] text-mist">Antarctica</p>
+            <p className="text-xs text-mist">Antarctica</p>
           </div>
         </header>
         <Img r={r} className="aspect-square w-full" />
@@ -69,7 +69,7 @@ export function PostPreview({ channel, text, r }: { channel: Channel; text: stri
         <Avatar />
         <div className="min-w-0 flex-1">
           <p className="truncate">
-            <Name /> <span className="text-[13px] text-mist">@NCPOR_Outreach · now</span>
+            <Name /> <span className="text-[13px] text-mist">@NCPOR_Outreach, now</span>
           </p>
           <p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-frost">{body}</p>
           <Img r={r} className="mt-3 aspect-[16/9] w-full rounded-[var(--radius)] border border-line" />
@@ -89,14 +89,14 @@ export function PostPreview({ channel, text, r }: { channel: Channel; text: stri
           <Avatar size={48} />
           <div className="leading-tight">
             <Name />
-            <p className="text-[12px] text-mist">12,480 followers · Just now</p>
+            <p className="text-xs text-mist">12,480 followers, just now</p>
           </div>
         </header>
         <p className="whitespace-pre-wrap break-words px-4 pb-3 text-[14px] leading-relaxed text-frost">{body}</p>
         <Img r={r} className="aspect-[16/9] w-full" />
         <div className={`${row} justify-between border-t border-line p-3`}>
           <span className="inline-flex items-center gap-1.5"><ThumbsUp size={15} aria-hidden />{e.a}</span>
-          <span>{e.c} comments · {e.b} reposts</span>
+          <span>{e.c} comments, {e.b} reposts</span>
         </div>
       </article>
     );
@@ -107,7 +107,7 @@ export function PostPreview({ channel, text, r }: { channel: Channel; text: stri
           <Avatar size={36} />
           <div className="leading-tight">
             <Name />
-            <p className="text-[12px] text-mist">1 minute ago</p>
+            <p className="text-xs text-mist">1 minute ago</p>
           </div>
         </header>
         <p className="mt-3 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-frost">{body}</p>
@@ -124,7 +124,7 @@ export function PostPreview({ channel, text, r }: { channel: Channel; text: stri
     <article className="overflow-hidden rounded-[var(--radius-lg)] border border-line bg-night">
       <Img r={r} className="aspect-[16/9] w-full" />
       <div className="p-5">
-        <p className="eyebrow">News · NCPOR Polaris</p>
+        <p className="eyebrow">NCPOR Polaris news</p>
         <h3 className="display mt-3 text-3xl leading-tight text-ice">{headline}</h3>
         <p className="mt-3 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-frost">{rest.join("\n\n")}</p>
       </div>

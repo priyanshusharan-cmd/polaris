@@ -9,7 +9,6 @@ export default function StudioPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Outreach · Studio"
         title="Outreach studio"
         lede="Turn a published resource into channel-ready posts, check the preview, and schedule it. Anyone can draft; admins send."
       />

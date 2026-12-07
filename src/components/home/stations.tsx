@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { motion, useReducedMotion } from "motion/react";
 import { photo, photos, srcSet } from "@/data/photos";
 import { stations } from "@/data/stations";
+import { ClipReveal, Reveal, SplitReveal } from "@/components/fx";
 
 const stationPhoto: Record<string, { base: string; alt: string }> = {
   maitri: { base: photos.fieldCamp, alt: "Field camp tents on the ice near an Antarctic station" },
@@ -32,15 +33,18 @@ export function Stations() {
   return (
     <section aria-labelledby="home-stations" className="bg-deep py-24 md:py-28">
       <div className="wrap">
-        <h2 id="home-stations" className="display text-[clamp(40px,5.5vw,76px)]">
-          Stations
+        <h2 id="home-stations" className="display text-[clamp(34px,4.6vw,68px)]">
+          <SplitReveal inView segments="Stations" />
         </h2>
-        <p className="mt-4 max-w-[52ch] text-frost">
-          Four working stations at the poles and in the Himalaya, and the first one, now closed.
-        </p>
+        <Reveal delay={0.15}>
+          <p className="mt-4 max-w-[52ch] text-frost">
+            Four working stations at the poles and in the Himalaya, and the first one, now closed.
+          </p>
+        </Reveal>
 
         <div className="mt-10 grid gap-8 md:grid-cols-[1.15fr_1fr] md:gap-14">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-[var(--radius-lg)] border border-line bg-panel md:aspect-auto md:min-h-[520px]">
+          <ClipReveal className="rounded-[var(--radius-lg)] md:min-h-[520px]">
+          <div className="relative aspect-[4/3] h-full overflow-hidden rounded-[var(--radius-lg)] border border-line bg-panel md:aspect-auto md:min-h-[520px]">
             {list.map((s) => {
               const p = stationPhoto[s.id];
               const on = s.id === active;
@@ -75,12 +79,15 @@ export function Stations() {
               className="pointer-events-none absolute inset-0 z-[3] bg-[linear-gradient(0deg,rgba(5,13,22,0.35),transparent_40%)]"
             />
           </div>
+          </ClipReveal>
 
           <ul className="flex flex-col">
-            {list.map((s) => {
+            {list.map((s, i) => {
               const on = s.id === active;
               return (
-                <li key={s.id} className="relative border-t border-line last:border-b">
+                <li key={s.id} className="relative">
+                  <DrawRule delay={i * 0.12} reduced={!!reduced} />
+                  {i === list.length - 1 && <DrawRule delay={(i + 1) * 0.12} reduced={!!reduced} bottom />}
                   {on && (
                     <motion.span
                       layoutId="station-rail"
@@ -100,7 +107,7 @@ export function Stations() {
                     <span className="min-w-0">
                       <span
                         className={clsx(
-                          "display block text-[clamp(32px,4vw,52px)] transition-[color,transform] duration-300 ease-[var(--ease-out)]",
+                          "display block text-[clamp(28px,3.4vw,46px)] transition-[color,transform] duration-300 ease-[var(--ease-out)]",
                           on ? "translate-x-4 text-ice" : "text-mist",
                         )}
                       >
@@ -114,13 +121,13 @@ export function Stations() {
                       >
                         {s.location}
                         {s.status === "decommissioned" && (
-                          <span className="mono ml-2 rounded-full border border-line px-2 py-0.5 text-[11px] uppercase tracking-[0.08em] text-mist">
+                          <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs text-mist">
                             Decommissioned
                           </span>
                         )}
                       </span>
                     </span>
-                    <span className={clsx("mono shrink-0 text-sm transition-colors duration-300", on ? "text-glacier" : "text-mist")}>
+                    <span className={clsx("tabular shrink-0 text-sm transition-colors duration-300", on ? "text-glacier" : "text-mist")}>
                       Est. {s.established}
                     </span>
                   </button>
@@ -131,5 +138,19 @@ export function Stations() {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Hairline that draws left to right when it scrolls into view */
+function DrawRule({ delay, reduced, bottom }: { delay: number; reduced: boolean; bottom?: boolean }) {
+  return (
+    <motion.span
+      aria-hidden
+      className={clsx("pointer-events-none absolute inset-x-0 h-px origin-left bg-line-strong", bottom ? "bottom-0" : "top-0")}
+      initial={reduced ? false : { scaleX: 0 }}
+      whileInView={{ scaleX: 1 }}
+      viewport={{ once: true, amount: 1 }}
+      transition={{ duration: 1.1, delay, ease }}
+    />
   );
 }

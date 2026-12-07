@@ -3,6 +3,8 @@
  * Credits live in public/img/credits.json and are listed on /about#credits.
  * Each base has -500.jpg and -960.jpg variants; the bare name is ~1280px.
  */
+
+import { BASE } from "@/lib/base";
 export const photos = {
   icebergBlue: "/img/photo-f18527385",
   icebergGrey: "/img/photo-f17925018",
@@ -25,12 +27,14 @@ export type PhotoKey = keyof typeof photos;
 const maxed960 = new Set<string>(["/img/photo-f50115994", "/img/photo-f76147229"]);
 
 export function photo(base: string, size: 500 | 960 | 1280 = 960) {
-  if (size === 1280) return maxed960.has(base) ? `${base}-960.jpg` : `${base}.jpg`;
-  return `${base}-${size}.jpg`;
+  const b = BASE + base;
+  if (size === 1280) return maxed960.has(base) ? `${b}-960.jpg` : `${b}.jpg`;
+  return `${b}-${size}.jpg`;
 }
 
 export function srcSet(base: string) {
+  const b = BASE + base;
   return maxed960.has(base)
-    ? `${base}-500.jpg 500w, ${base}-960.jpg 960w`
-    : `${base}-500.jpg 500w, ${base}-960.jpg 960w, ${base}.jpg 1280w`;
+    ? `${b}-500.jpg 500w, ${b}-960.jpg 960w`
+    : `${b}-500.jpg 500w, ${b}-960.jpg 960w, ${b}.jpg 1280w`;
 }

@@ -19,19 +19,23 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
+/* Public site: four places to go. Everything that changes data lives in the workspace. */
 const links = [
   { href: "/expeditions/", label: "Expeditions" },
   { href: "/archive/", label: "Archive" },
   { href: "/gallery/", label: "Gallery" },
-  { href: "/studio/", label: "Outreach studio" },
-  { href: "/analytics/", label: "Analytics" },
+  { href: "/about/", label: "About" },
 ];
 
-const roleLinks: Record<Role, { href: string; label: string } | null> = {
-  visitor: null,
-  researcher: { href: "/upload/", label: "Upload" },
-  admin: { href: "/admin/", label: "Review queue" },
-};
+export const workspaceLinks = [
+  { href: "/upload/", label: "Upload", role: "Researcher" },
+  { href: "/admin/", label: "Review queue", role: "Admin" },
+  { href: "/studio/", label: "Outreach studio", role: null },
+  { href: "/analytics/", label: "Analytics", role: null },
+];
+
+const workspaceHome: Record<Role, string> = { visitor: "/studio/", researcher: "/upload/", admin: "/admin/" };
+const isWorkspace = (path: string | null) => workspaceLinks.some((l) => path?.startsWith(l.href));
 
 const roles: { id: Role; label: string }[] = [
   { id: "visitor", label: "Visitor" },
@@ -87,8 +91,8 @@ export function Nav() {
 
   useEffect(() => setOpen(false), [pathname]);
 
-  const extra = roleLinks[role];
-  const all = extra ? [...links, extra] : links;
+  const all = links;
+  const inWorkspace = isWorkspace(pathname);
 
   return (
     <>
@@ -129,9 +133,17 @@ export function Nav() {
             })}
           </ul>
 
-          <div className="hidden lg:block">
-            <RoleSwitch />
-          </div>
+          <Link
+            href={workspaceHome[role]}
+            className={clsx(
+              "hidden min-h-10 items-center rounded-full border px-4 text-[14px] font-medium transition-[background-color,color,border-color] duration-200 active:scale-[0.97] lg:inline-flex",
+              inWorkspace
+                ? "border-ice bg-ice text-night"
+                : "border-line-strong text-ice hover:border-ice hover:bg-ice hover:text-night",
+            )}
+          >
+            Workspace
+          </Link>
 
           <button
             className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line text-ice lg:hidden"
@@ -170,10 +182,16 @@ export function Nav() {
                   </motion.li>
                 ))}
               </ul>
-              <div className="mt-auto">
-                <p className="eyebrow mb-3">View as</p>
-                <RoleSwitch className="w-fit" />
-              </div>
+              <p className="mt-10 text-sm text-mist">Workspace</p>
+              <ul className="mt-2 flex flex-col">
+                {workspaceLinks.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} className="flex min-h-12 items-center text-lg text-frost hover:text-ice">
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
           </motion.div>
         )}

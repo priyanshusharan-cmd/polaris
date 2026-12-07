@@ -4,12 +4,15 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   AnimatePresence,
   motion,
+  useInView,
   useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
+  useTransform,
 } from "motion/react";
 import clsx from "clsx";
+import { BASE } from "@/lib/base";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -32,7 +35,7 @@ export function IntroProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* private mode */
     }
-    const skip = seen || reduced || window.location.pathname !== "/";
+    const skip = seen || reduced || window.location.pathname.replace(BASE, "") !== "/";
     setShow(!skip);
     if (skip) setDone(true);
   }, [reduced]);
@@ -106,7 +109,7 @@ function IntroCurtain({ onFinish }: { onFinish: () => void }) {
         </div>
       </div>
       <div className="absolute bottom-8 left-[clamp(16px,4vw,48px)] right-[clamp(16px,4vw,48px)] flex items-end justify-between">
-        <span className="mono text-[11px] tracking-[0.14em] text-mist">NCPOR · SIH26063</span>
+        <span className="text-sm text-mist">NCPOR, SIH26063</span>
         <span className="display text-[64px] leading-none text-ice tabular-nums">{String(n).padStart(2, "0")}</span>
       </div>
       <motion.div
@@ -127,19 +130,26 @@ export function SplitReveal({
   delay = 0,
   stagger = 0.055,
   start = true,
+  inView = false,
   className,
 }: {
   segments: Seg[] | string;
   delay?: number;
   stagger?: number;
   start?: boolean;
+  /** trigger when scrolled into view instead of on mount */
+  inView?: boolean;
   className?: string;
 }) {
   const reduced = useReducedMotion();
   const segs: Seg[] = typeof segments === "string" ? [{ text: segments }] : segments;
+  // Observe the whole line: each word starts hidden inside its mask, so it can never be "in view" itself.
+  const ref = useRef<HTMLSpanElement>(null);
+  const seen = useInView(ref, { once: true, amount: 0.4 });
+  const go = start && (!inView || seen);
   let i = 0;
   return (
-    <span className={className}>
+    <span ref={ref} className={className}>
       <span className="sr-only">{segs.map((s) => s.text).join("")}</span>
       <span aria-hidden>
         {segs.map((s, si) =>
@@ -151,7 +161,7 @@ export function SplitReveal({
                 <motion.span
                   className={clsx("inline-block will-change-transform", s.className)}
                   initial={reduced ? false : { y: "105%", rotate: 4, opacity: 0 }}
-                  animate={start ? { y: "0%", rotate: 0, opacity: 1 } : undefined}
+                  animate={go ? { y: "0%", rotate: 0, opacity: 1 } : undefined}
                   transition={{ duration: 0.95, delay: delay + idx * stagger, ease: EASE }}
                 >
                   {w}
@@ -162,6 +172,91 @@ export function SplitReveal({
         )}
       </span>
     </span>
+  );
+}
+
+/* ───────────── Scroll reveals ───────────── */
+
+/** Fades, lifts and de-blurs once when scrolled into view */
+export function Reveal({
+  children,
+  delay = 0,
+  y = 28,
+  className,
+  as = "div",
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  y?: number;
+  className?: string;
+  as?: "div" | "li" | "section" | "p";
+}) {
+  const reduced = useReducedMotion();
+  const Tag = motion[as] as typeof motion.div;
+  if (reduced) return <Tag className={className}>{children}</Tag>;
+  return (
+    <Tag
+      className={className}
+      initial={{ opacity: 0, y, filter: "blur(8px)" }}
+      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      viewport={{ once: true, amount: 0.3 }}
+      transition={{ duration: 0.9, delay, ease: EASE }}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+/** Image that wipes open from the bottom with a settling zoom, once, on view. Give it the frame's size via className. */
+export function ClipReveal({
+  children,
+  delay = 0,
+  className,
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  className?: string;
+}) {
+  const reduced = useReducedMotion();
+  // Observe an unclipped wrapper: a fully clipped element never counts as in view.
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true, amount: 0.2 });
+  if (reduced) return <div className={className}>{children}</div>;
+  return (
+    <div ref={ref} className={className}>
+      <motion.div
+        className="h-full w-full"
+        initial={{ clipPath: "inset(100% 0% 0% 0%)", scale: 1.05 }}
+        animate={seen ? { clipPath: "inset(0% 0% 0% 0%)", scale: 1 } : undefined}
+        transition={{ duration: 1.1, delay, ease: [0.76, 0, 0.24, 1] }}
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+}
+
+/** Drifts its content -6% to 6% vertically as it crosses the viewport. Parent should clip (overflow-hidden) and content be oversized (scale-110). */
+
+export function Parallax({
+  children,
+  amount = 6,
+  className,
+}: {
+  children: React.ReactNode;
+  amount?: number;
+  className?: string;
+}) {
+  const reduced = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const y = useTransform(scrollYProgress, [0, 1], [`-${amount}%`, `${amount}%`]);
+  return (
+    <div ref={ref} className={className}>
+      <motion.div style={reduced ? undefined : { y, scale: 1.14 }} className="h-full w-full">
+        {children}
+      </motion.div>
+    </div>
   );
 }
 

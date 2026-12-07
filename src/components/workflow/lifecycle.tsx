@@ -48,9 +48,9 @@ export function LifecycleStepper({ current }: { current: ResourceStatus }) {
                   transition={{ duration: 1.8, repeat: 2, ease: "easeOut" }}
                 />
               )}
-              {done ? <Check size={15} aria-hidden /> : <span className="mono">{i + 1}</span>}
+              {done ? <Check size={15} aria-hidden /> : <span className="tabular">{i + 1}</span>}
             </motion.span>
-            <span className={clsx("mt-2.5 px-1 text-[12px] leading-tight", now ? "text-ice" : done ? "text-frost" : "text-mist")}>
+            <span className={clsx("mt-2.5 px-1 text-xs leading-tight", now ? "text-ice" : done ? "text-frost" : "text-mist")}>
               {label}
             </span>
             {now && <span className="sr-only"> (current)</span>}

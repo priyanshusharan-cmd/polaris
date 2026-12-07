@@ -6,20 +6,20 @@ import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } f
 const TEXT =
   "Since 1981, Indian scientists have spent more than forty winters at the bottom of the world. What they bring back belongs to everyone.";
 const words = TEXT.split(" ");
-const EMPHASIS_FROM = words.length - 4;
 
 function Word({ word, i, p }: { word: string; i: number; p: MotionValue<number> }) {
   const n = words.length;
   const start = 0.1 + (i / n) * 0.68;
-  const color = useTransform(p, [start, start + 0.1], ["#4f6879", "#eef6f9"]);
+  const color = useTransform(p, [start, start + 0.08], ["#3b505f", "#eef6f9"]);
+  const y = useTransform(p, [start, start + 0.08], [10, 0]);
   return (
-    <motion.span style={{ color }} className={i >= EMPHASIS_FROM ? "italic" : undefined}>
-      {word}{" "}
+    <motion.span style={{ color, y }} className="inline-block">
+      {word}&nbsp;
     </motion.span>
   );
 }
 
-const textCls = "display max-w-[22ch] text-[clamp(32px,5.6vw,84px)] leading-[1.04] md:max-w-[24ch]";
+const textCls = "display max-w-[24ch] text-[clamp(30px,4.8vw,72px)] leading-[1.08]";
 
 export function Statement() {
   const ref = useRef<HTMLElement>(null);

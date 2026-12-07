@@ -59,15 +59,6 @@ function Sheen() {
   );
 }
 
-/** Arrow that nudges right on parent hover */
-export function Arrow() {
-  return (
-    <span aria-hidden className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5">
-      →
-    </span>
-  );
-}
-
 /* ───────────────────────── Card ───────────────────────── */
 
 export function Card({
@@ -154,7 +145,7 @@ export function StatusChip({ status }: { status: ResourceStatus }) {
   return (
     <span
       className={clsx(
-        "mono inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] uppercase tracking-[0.08em]",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
         statusTone[status],
       )}
     >
@@ -182,7 +173,7 @@ export function TypeBadge({ type, restricted }: { type: ResourceType; restricted
   const Icon = typeIcon[type];
   const label = { report: "Report", dataset: "Dataset", publication: "Publication", media: "Media" }[type];
   return (
-    <span className="mono inline-flex items-center gap-1.5 rounded-full bg-night/70 px-2.5 py-1 text-[11px] uppercase tracking-[0.08em] text-ice backdrop-blur">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-night/70 px-2.5 py-1 text-xs font-medium text-ice backdrop-blur">
       <Icon size={13} className={typeTint[type]} aria-hidden />
       {label}
       {restricted && <Lock size={11} className="text-sun" aria-label="Restricted access" />}
@@ -198,7 +189,7 @@ export function PageHeader({
   lede,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: React.ReactNode;
   lede?: React.ReactNode;
   children?: React.ReactNode;
@@ -207,9 +198,11 @@ export function PageHeader({
     <header className="relative pt-36 pb-12 md:pt-44 md:pb-16">
       <div aria-hidden className="grid-ground pointer-events-none absolute inset-0 -z-10" />
       <div className="wrap">
-        <Enter>
-          <p className="eyebrow">{eyebrow}</p>
-        </Enter>
+        {eyebrow && (
+          <Enter>
+            <p className="eyebrow">{eyebrow}</p>
+          </Enter>
+        )}
         <Enter delay={0.06} y={0}>
           <h1 className="display mt-5 max-w-[16ch] text-[clamp(44px,7vw,96px)]">
             {typeof title === "string" ? <SplitReveal segments={title} delay={0.1} /> : title}

@@ -9,7 +9,6 @@ export default function AdminPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Admin · Review"
         title="Review queue"
         lede="Every submission moves through the same lifecycle. Open a card to read it, decide, and leave a note."
       />

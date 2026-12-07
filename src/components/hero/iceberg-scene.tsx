@@ -1,11 +1,26 @@
 "use client";
 
+/*
+ * Polar night hero: a moonlit ocean that reflects the aurora, a faceted iceberg
+ * whose submerged body glows turquoise, and a scroll-driven dive under the surface.
+ *
+ * Shading follows the stylized above/below ocean model from
+ * scottstts/Threejs-Awesome-Graphics-Agent-Skills (threejs-spectral-ocean):
+ * height-gradient water colour, crest scatter toward the light, fresnel-weighted
+ * sky reflection that shares one sky function with the visible dome, a sharp
+ * light path that roughens with distance, and Beer-Lambert falloff underwater.
+ * From below, the surface shows a Snell window with total internal reflection.
+ */
+
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { MotionValue } from "motion/react";
 
-/* ───────────── deterministic noise (same input → same displacement, so no cracks) ───────────── */
+/* ───────────── deterministic noise for geometry ───────────── */
 
 function hash3(x: number, y: number, z: number) {
   const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
@@ -32,366 +47,739 @@ function fbm(x: number, y: number, z: number) {
   }
   return s;
 }
-
-/* ───────────── iceberg geometry: small faceted tip, massive submerged body ───────────── */
-
-function makeIceberg() {
-  const g = new THREE.IcosahedronGeometry(1, 6);
-  const pos = g.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const n = fbm(v.x * 1.7 + 3.1, v.y * 1.7 + 1.3, v.z * 1.7 + 7.7);
-    v.multiplyScalar(0.72 + n * 0.75);
-    if (v.y > 0) {
-      const ridge = Math.max(0, fbm(v.x * 2.2 + 10, 0.5, v.z * 2.2) - 0.42);
-      v.y *= 1.05 + ridge * 2.6;
-      v.x = v.x * 0.6 + 0.12;
-      v.z *= 0.58;
-    } else {
-      v.y *= 3.3;
-      v.x *= 1.28;
-      v.z *= 1.22;
-    }
-    pos.setXYZ(i, v.x, v.y + 0.12, v.z);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-/* ───────────── shaders ───────────── */
-
-const auroraFrag = /* glsl */ `
-  uniform float uTime; uniform float uOpacity; varying vec2 vUv;
-  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-  float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-  float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p*=2.03; a*=.5; } return s; }
-  void main(){
-    vec2 uv = vUv;
-    float t = uTime * 0.04;
-    float curtain = 0.0;
-    for (int k = 0; k < 3; k++) {
-      float fk = float(k);
-      float w = fbm(vec2(uv.x * (2.2 + fk) + t * (1.0 + fk * .4) + fk * 3.1, t * .7 + fk));
-      float base = .38 + fk * .07 + (w - .5) * .45;
-      float body = smoothstep(base - .02, base + .06, uv.y) * smoothstep(base + .55, base + .08, uv.y);
-      float rays = .55 + .45 * sin(uv.x * (160. + fk * 40.) + w * 18. + uTime * .25);
-      curtain += body * rays * (0.75 - fk * .18);
-    }
-    vec3 green = vec3(.36, .95, .69);
-    vec3 cyan = vec3(.50, .85, .92);
-    vec3 col = mix(green, cyan, smoothstep(.35, .9, uv.y));
-    float edge = smoothstep(0., .18, uv.x) * smoothstep(1., .82, uv.x);
-    float stars = step(.9975, h(floor(uv * vec2(900., 260.)))) * smoothstep(.25, .9, uv.y) * (0.6 + 0.4 * sin(uTime * 3. + uv.x * 50.));
-    gl_FragColor = vec4(col * curtain + vec3(stars), (curtain * .75 + stars) * edge * uOpacity);
-  }
-`;
-
-const waterFrag = /* glsl */ `
-  uniform float uTime; varying vec3 vWorld;
-  void main(){
-    float d = length(vWorld.xz) / 70.;
-    float rip = sin(vWorld.x * 1.1 + uTime * .5) * sin(vWorld.z * .9 - uTime * .35);
-    float lines = smoothstep(.93, 1., sin((vWorld.z + rip * .7) * 5.) * .5 + .5) * .16;
-    vec3 viewDir = normalize(cameraPosition - vWorld);
-    float fres = pow(1. - abs(viewDir.y), 3.);
-    bool under = cameraPosition.y < 0.;
-    vec3 col = vec3(.02, .10, .16) + vec3(.5, .85, .92) * (lines + fres * .28) + vec3(.36, .95, .69) * fres * .12;
-    float a = mix(.80, .96, fres);
-    if (under) { col = vec3(.18, .46, .56) + vec3(.6,.9,.95) * lines * 1.5; a = .42; }
-    a *= 1. - smoothstep(.55, 1., d);
-    gl_FragColor = vec4(col, a);
-  }
-`;
-
-const worldVert = /* glsl */ `
-  varying vec3 vWorld;
-  void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
-`;
-
-const uvVert = /* glsl */ `
-  varying vec2 vUv;
-  void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }
-`;
-
-const glowVert = /* glsl */ `
-  attribute float aDelay; uniform float uReveal; uniform float uTime; uniform float uSize; varying float vA;
-  void main(){
-    vec4 mv = modelViewMatrix * vec4(position, 1.);
-    gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize * (1. + .35 * sin(uTime * 2.2 + aDelay * 40.)) / -mv.z;
-    vA = clamp((uReveal - aDelay) * 5., 0., 1.);
-  }
-`;
-const glowFrag = /* glsl */ `
-  varying float vA; uniform vec3 uColor;
-  void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, 0., d); a = a * a; gl_FragColor = vec4(uColor, a * vA); }
-`;
-
-const rayFrag = /* glsl */ `
-  uniform float uTime; uniform float uOpacity; varying vec2 vUv;
-  void main(){
-    float fall = smoothstep(0., .85, vUv.y);
-    float side = smoothstep(0., .5, vUv.x) * smoothstep(1., .5, vUv.x);
-    float flicker = .7 + .3 * sin(uTime * .8 + vUv.x * 9.);
-    gl_FragColor = vec4(vec3(.62, .9, .95), fall * side * flicker * uOpacity * .16);
-  }
-`;
-
-const snowVert = /* glsl */ `
-  uniform float uTime; uniform float uSize; attribute float aSeed;
-  void main(){
-    vec3 p = position;
-    p.y = mod(p.y + uTime * (.05 + aSeed * .08) + 9., 9.) - 9.;
-    p.x += sin(uTime * .3 + aSeed * 6.28) * .2;
-    vec4 mv = modelViewMatrix * vec4(p, 1.);
-    gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize * (.5 + aSeed) / -mv.z;
-  }
-`;
-const snowFrag = /* glsl */ `
-  uniform float uOpacity;
-  void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(.75,.92,.96), smoothstep(.5,0.,d) * uOpacity * .7); }
-`;
-
-/* ───────────── helpers ───────────── */
-
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+function rng(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ───────────── geometry ───────────── */
+
+/** Narrow, peaked tip above the waterline; a deep, bulbous body below it. */
+function makeIceberg(seed = 0) {
+  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 13);
+  g.deleteAttribute("normal");
+  g.deleteAttribute("uv");
+  g = mergeVertices(g);
+  const pos = g.attributes.position;
+  const v = new THREE.Vector3();
+  const s = seed * 13.7;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const r = 0.74 + fbm(v.x * 1.5 + 3.1 + s, v.y * 1.5 + 1.3, v.z * 1.5 + 7.7 - s) * 0.62;
+    const px = v.x * r, py = v.y * r, pz = v.z * r;
+    const a = smooth(-0.42, 0.14, v.y);
+    const ridge = 1 - Math.abs(noise3(px * 1.7 + 5 + s, 0.37, pz * 1.7 + 2) * 2 - 1);
+    const peaks = Math.pow(ridge, 3.0);
+    const aboveY = py * (0.9 + peaks * 1.05) + Math.max(0, py) * fbm(px * 4 + s, py * 4, pz * 4) * 0.22;
+    const aboveS = 0.74 - 0.14 * Math.max(0, v.y);
+    // ridged noise gives sharp spurs and keels instead of rounded cheeks
+    const sp = 1 - Math.abs(noise3(px * 2.4 + 11 + s, py * 1.3, pz * 2.4 + 4) * 2 - 1);
+    const sp2 = 1 - Math.abs(noise3(px * 5.1 - 3, py * 2.7 + s, pz * 5.1 + 9) * 2 - 1);
+    const t = Math.max(0, -v.y);
+    const belowY = py * (3.1 + sp * 0.7) - Math.pow(sp, 4) * t * 0.9;
+    const belowS = (1.3 - 0.62 * Math.pow(t, 1.4)) * (0.8 + sp * 0.32 + sp2 * 0.12);
+    const y = belowY + (aboveY - belowY) * a;
+    const sc = belowS + (aboveS - belowS) * a;
+    pos.setXYZ(i, px * sc + 0.08 * a, y, pz * sc * 0.92);
+  }
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Dense near the berg and camera, sparse toward the horizon. */
+function makeOcean() {
+  const seg = 448;
+  const g = new THREE.PlaneGeometry(2, 2, seg, seg);
+  g.rotateX(-Math.PI / 2);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setXYZ(i, Math.sign(x) * Math.pow(Math.abs(x), 1.7) * 170, 0, Math.sign(z) * Math.pow(Math.abs(z), 1.7) * 170);
+  }
+  g.computeBoundingSphere();
+  return g;
+}
+
+/* ───────────── shared GLSL ───────────── */
+
+const COMMON = /* glsl */ `
+uniform float uTime;
+uniform vec3 uSunDir;
+uniform vec3 uMoonColor;
+uniform float uAurora;
+uniform float uUnder;
+uniform vec3 uFogColor;
+uniform vec3 uHorizon;
+uniform float uClarity;
+
+float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm4(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
+
+vec3 aurora(vec3 d){
+  if (d.y < 0.01) return vec3(0.0);
+  float az = atan(d.x, -d.z);
+  float el = asin(clamp(d.y, 0.0, 1.0));
+  vec3 acc = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    float fk = float(k);
+    float t = uTime * 0.03 + fk * 1.7;
+    float x = az * (1.4 + fk * 0.6) + fk * 2.3;
+    float w = fbm4(vec2(x * 1.3 + t, t * 0.5 + fk * 4.0));
+    float base = 0.2 + fk * 0.09 + (w - 0.5) * 0.24;
+    float h = el - base;
+    float body = smoothstep(-0.005, 0.03, h) * exp(-max(h, 0.0) * (4.5 + fk * 3.0));
+    float rays = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(x * 95.0 + w * 26.0 + uTime * 0.3), 3.0);
+    rays *= 0.7 + 0.3 * sin(x * 31.0 - uTime * 0.2 + fk);
+    vec3 col = mix(vec3(0.1, 1.0, 0.5), vec3(0.04, 0.7, 0.85), fk * 0.7);
+    col = mix(col, vec3(0.7, 0.18, 0.75), smoothstep(0.08, 0.34, h) * 0.65);
+    acc += col * body * rays * (1.0 - fk * 0.3);
+  }
+  float azMask = smoothstep(2.4, 0.4, abs(az + 0.45));
+  return acc * azMask * uAurora * 1.3;
+}
+
+vec3 skyAbove(vec3 d){
+  d = normalize(d);
+  float y = max(d.y, 0.0);
+  vec3 col = mix(vec3(0.006, 0.02, 0.05), vec3(0.0015, 0.005, 0.016), smoothstep(0.0, 0.7, y));
+  vec2 dh = normalize(d.xz + 1e-5);
+  vec2 sh = normalize(uSunDir.xz);
+  float az = max(dot(dh, sh), 0.0);
+  vec3 horizon = uHorizon + uMoonColor * pow(az, 12.0) * 0.02;
+  col = mix(col, horizon, exp(-y * 9.0));
+  float sd = max(dot(d, uSunDir), 0.0);
+  col += uMoonColor * (pow(sd, 400.0) * 0.7 + pow(sd, 24.0) * 0.012);
+  col += uMoonColor * smoothstep(0.9996, 0.99985, sd) * 16.0;
+  col += aurora(d);
+  return col;
+}
+
+float stars(vec3 d){
+  vec2 suv = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) * 140.0;
+  vec2 id = floor(suv); vec2 f = fract(suv) - 0.5;
+  float h = hash21(id);
+  vec2 off = vec2(hash21(id + 3.1), hash21(id + 7.7)) - 0.5;
+  float s = smoothstep(0.13, 0.0, length(f - off * 0.6)) * step(0.972, h);
+  s *= 0.55 + 0.45 * sin(uTime * (1.0 + h * 3.0) + h * 60.0);
+  return s * smoothstep(0.04, 0.3, d.y);
+}
+`;
+
+const WAVES = /* glsl */ `
+const vec4 GW[4] = vec4[4](
+  vec4(0.8, 0.6, 7.5, 0.085),
+  vec4(-0.45, 0.9, 4.3, 0.05),
+  vec4(0.95, -0.3, 2.9, 0.028),
+  vec4(-0.7, -0.7, 2.1, 0.016)
+);
+vec3 gerstner(vec2 p, float t, out vec3 nrm){
+  vec3 disp = vec3(0.0); vec3 a = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec2 d = normalize(GW[i].xy);
+    float k = 6.2831853 / GW[i].z;
+    float A = GW[i].w;
+    float f = k * dot(d, p) - sqrt(9.8 * k) * t * 0.55 + float(i) * 1.3;
+    float c = cos(f), s = sin(f);
+    disp += vec3(0.6 * A * d.x * c, A * s, 0.6 * A * d.y * c);
+    float WA = k * A;
+    a += vec3(d.x * WA * c, 0.6 * WA * s, d.y * WA * c);
+  }
+  nrm = normalize(vec3(-a.x, 1.0 - a.y, -a.z));
+  return disp;
+}
+float waveH(vec2 p, float t){
+  float h = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 d = normalize(GW[i].xy);
+    float k = 6.2831853 / GW[i].z;
+    h += GW[i].w * sin(k * dot(d, p) - sqrt(9.8 * k) * t * 0.55 + float(i) * 1.3);
+  }
+  return h;
+}
+`;
+
+const OUT = /* glsl */ `
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+`;
+
+/* ───────────── sky dome ───────────── */
+
+const skyVert = /* glsl */ `
+varying vec3 vDir;
+void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`;
+const skyFrag = /* glsl */ `
+${COMMON}
+varying vec3 vDir;
+void main(){
+  vec3 d = normalize(vDir);
+  vec3 col;
+  if (uUnder > 0.5) {
+    col = mix(uFogColor * 0.22, uFogColor, smoothstep(-0.8, 0.0, d.y));
+  } else if (d.y < 0.0) {
+    col = uHorizon;
+  } else {
+    col = skyAbove(d) + vec3(0.8, 0.88, 1.0) * stars(d);
+  }
+  gl_FragColor = vec4(col, 1.0);
+  ${OUT}
+}
+`;
+
+/* ───────────── ocean ───────────── */
+
+const oceanVert = /* glsl */ `
+${COMMON}
+${WAVES}
+varying vec3 vWorld; varying vec3 vNrm; varying float vH;
+void main(){
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vec3 n;
+  vec3 d = gerstner(wp.xz, uTime, n);
+  float far = 1.0 - smoothstep(45.0, 110.0, length(wp.xz));
+  wp.xyz += d * far;
+  vNrm = normalize(mix(vec3(0.0, 1.0, 0.0), n, far));
+  vH = d.y * far;
+  vWorld = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+const oceanFrag = /* glsl */ `
+${COMMON}
+uniform vec2 uBergR;
+varying vec3 vWorld; varying vec3 vNrm; varying float vH;
+const vec4 DW[6] = vec4[6](
+  vec4(0.3, 1.0, 1.1, 0.012), vec4(-0.9, 0.4, 0.83, 0.009), vec4(0.7, -0.7, 0.61, 0.006),
+  vec4(-0.2, -1.0, 0.47, 0.005), vec4(1.0, 0.15, 0.33, 0.0035), vec4(-0.6, 0.8, 0.23, 0.0025)
+);
+vec3 detail(vec2 p, float t){
+  vec2 g = vec2(0.0);
+  for (int i = 0; i < 6; i++) {
+    vec2 d = normalize(DW[i].xy);
+    float k = 6.2831853 / DW[i].z;
+    float f = k * dot(d, p) - sqrt(9.8 * k) * t * 0.55 + float(i) * 2.1;
+    g += d * DW[i].w * k * cos(f);
+  }
+  return vec3(-g.x, 0.0, -g.y);
+}
+void main(){
+  vec3 toCam = cameraPosition - vWorld;
+  float dist = length(toCam);
+  vec3 V = toCam / dist;
+  float fade = 1.0 - smoothstep(4.0, 40.0, dist);
+  vec3 n = normalize(vNrm + detail(vWorld.xz, uTime) * fade * 0.6);
+  float r = length(vWorld.xz / uBergR);
+  float glow = exp(-max(r - 0.8, 0.0) * 1.7);
+  vec3 col;
+  if (gl_FrontFacing) {
+    vec3 nf = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(8.0, 90.0, dist) * 0.7));
+    float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(V, nf), 0.0, 1.0), 5.0);
+    vec3 R = reflect(-V, nf); R.y = abs(R.y) + 0.002;
+    vec3 refl = (skyAbove(R) + vec3(stars(normalize(R))) * 0.6) * 0.62;
+    float hm = smoothstep(-0.12, 0.12, vH);
+    vec3 body = mix(vec3(0.0015, 0.008, 0.014), vec3(0.004, 0.03, 0.04), hm);
+    float sss = pow(clamp(dot(V, normalize(-uSunDir + n * 0.6)), 0.0, 1.0), 4.0) * smoothstep(-0.04, 0.14, vH);
+    body += vec3(0.01, 0.12, 0.12) * sss;
+    body += vec3(0.01, 0.2, 0.22) * glow * (0.6 + 0.4 * hm);
+    body += vec3(0.0, 0.02, 0.012) * uAurora;
+    vec3 H = normalize(uSunDir + V);
+    float rough = smoothstep(4.0, 70.0, dist);
+    float nh = max(dot(n, H), 0.0);
+    float spec = pow(nh, mix(900.0, 120.0, rough)) * mix(42.0, 5.0, rough) + pow(nh, 30.0) * 0.08;
+    col = mix(body, refl, F) + uMoonColor * spec;
+    float foam = smoothstep(0.1, 0.17, vH) * smoothstep(0.55, 0.8, vnoise(vWorld.xz * 3.0 + uTime * 0.2));
+    col = mix(col, vec3(0.22, 0.26, 0.3), foam * 0.5);
+    col = mix(col, uHorizon, smoothstep(18.0, 85.0, dist));
+  } else {
+    vec3 nb = -n;
+    float cosi = clamp(dot(V, nb), 0.0, 1.0);
+    float win = smoothstep(0.64, 0.7, cosi);
+    vec3 T = refract(-V, nb, 1.333);
+    vec3 Td = dot(T, T) > 1e-4 ? normalize(T) : vec3(0.0, 1.0, 0.0);
+    vec3 through = skyAbove(Td) * 2.2 + vec3(0.03, 0.12, 0.13) + uMoonColor * pow(max(dot(Td, uSunDir), 0.0), 60.0) * 3.0;
+    vec3 tir = uFogColor * 1.1 + vec3(0.0, 0.03, 0.035) * (0.5 + 0.5 * n.x);
+    col = mix(tir, through, win);
+    col += vec3(0.05, 0.3, 0.3) * glow * 0.4;
+    col = mix(uFogColor, col, exp(-dist / uClarity));
+  }
+  gl_FragColor = vec4(col, 1.0);
+  ${OUT}
+}
+`;
+
+/* ───────────── ice ───────────── */
+
+const iceVert = /* glsl */ `
+varying vec3 vWorld; varying vec3 vNrm; varying vec3 vObj;
+void main(){
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorld = wp.xyz; vObj = position;
+  vNrm = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+const iceFrag = /* glsl */ `
+${COMMON}
+${WAVES}
+varying vec3 vWorld; varying vec3 vNrm; varying vec3 vObj;
+float caustic(vec2 p, float t){
+  float c = 0.0; vec2 q = p;
+  for (int i = 0; i < 3; i++) {
+    q = mat2(0.8, -0.6, 0.6, 0.8) * q * 1.6 + vec2(0.37, 0.21) * t;
+    c += sin(q.x + 1.6 * sin(q.y * 0.9 + t * 0.6)) * cos(q.y + 1.2 * sin(q.x * 1.1 - t * 0.5));
+  }
+  c = 1.0 - abs(c) / 1.2;
+  return pow(clamp(c, 0.0, 1.0), 7.0);
+}
+void main(){
+  vec3 fn = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+  vec3 sn = normalize(vNrm);
+  if (dot(fn, sn) < 0.0) fn = -fn;
+  float dy = vWorld.y - waveH(vWorld.xz, uTime);
+  float above = smoothstep(-0.08, 0.1, dy);
+  vec3 n = normalize(mix(sn, fn, 0.82));
+  vec3 toCam = cameraPosition - vWorld; float dist = length(toCam); vec3 V = toCam / dist;
+  vec3 L = uSunDir;
+  float wrap = clamp((dot(n, L) + 0.4) / 1.4, 0.0, 1.0);
+  float back = pow(clamp(dot(V, normalize(-L + n * 0.4)), 0.0, 1.0), 3.0);
+  float rim = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0);
+  vec3 col;
+  if (dy > 0.0 || uUnder < 0.5) {
+    float up = smoothstep(0.45, 0.85, n.y);
+    float strata = 0.5 + 0.5 * sin(vObj.y * 26.0 + fbm4(vObj.xz * 3.0) * 6.0);
+    vec3 glacier = mix(vec3(0.2, 0.42, 0.56), vec3(0.42, 0.64, 0.76), strata);
+    float crev = smoothstep(0.55, 0.75, fbm4(vObj.xy * 5.0 + vObj.z * 2.0));
+    glacier = mix(glacier, vec3(0.04, 0.2, 0.4), crev * 0.6);
+    vec3 albedo = mix(glacier, vec3(0.86, 0.91, 0.96), up);
+    vec3 amb = mix(vec3(0.015, 0.035, 0.06), vec3(0.05, 0.11, 0.14) + vec3(0.0, 0.07, 0.04) * uAurora, n.y * 0.5 + 0.5);
+    col = albedo * (amb * 2.4 + uMoonColor * wrap * 0.95);
+    col += vec3(0.1, 0.55, 0.7) * back * rim * 0.9 + vec3(0.04, 0.2, 0.26) * back * 0.25;
+    col += vec3(0.06, 0.25, 0.22) * rim * uAurora * 0.6;
+    vec3 H = normalize(L + V);
+    col += uMoonColor * pow(max(dot(n, H), 0.0), 140.0) * 3.0;
+    col *= mix(0.55, 1.0, smoothstep(0.0, 0.14, dy));
+    float foam = smoothstep(0.07, 0.0, abs(dy)) * (0.55 + 0.45 * vnoise(vWorld.xz * 14.0 + uTime * 0.8));
+    col = mix(col, vec3(0.55, 0.65, 0.72), foam * 0.85);
+    col = mix(col, uHorizon, smoothstep(25.0, 95.0, dist) * 0.85);
+  } else {
+    float depth = max(-vWorld.y, 0.0);
+    vec3 aqua = mix(vec3(0.06, 0.55, 0.6), vec3(0.01, 0.1, 0.18), smoothstep(0.0, 7.5, depth));
+    col = aqua * (0.35 + 0.75 * wrap) * (0.75 + 0.35 * abs(dot(n, normalize(vec3(0.3, 0.8, 0.5)))));
+    float c = caustic(vWorld.xz * 1.3, uTime) * smoothstep(-0.3, 0.7, n.y) * exp(-depth * 0.3);
+    col += vec3(0.25, 0.85, 0.9) * c * 0.55;
+    col += vec3(0.05, 0.45, 0.55) * back * 0.5 * exp(-depth * 0.15);
+    col += vec3(0.02, 0.2, 0.24) * rim * 0.8;
+    col *= 0.85 + 0.3 * (0.5 + 0.5 * sin(vObj.y * 9.0 + fbm4(vObj.xz * 2.0) * 5.0));
+    col = mix(uFogColor, col, exp(-dist / uClarity));
+  }
+  gl_FragColor = vec4(col, 1.0);
+  ${OUT}
+}
+`;
+
+/* ───────────── data network on the submerged ice ───────────── */
+
+const nodeVert = /* glsl */ `
+${COMMON}
+attribute float aSeed; attribute float aOrder;
+uniform float uReveal; uniform float uRise; uniform float uPx;
+varying float vA; varying float vSeed;
+void main(){
+  vec3 p = position;
+  float on = smoothstep(aOrder - 0.08, aOrder + 0.02, uReveal * 1.1);
+  float r = clamp((uRise - aSeed * 0.35) / 0.65, 0.0, 1.0);
+  float re = r * r;
+  p.y += re * (12.0 + aSeed * 7.0);
+  p.x += sin(aSeed * 40.0 + re * 3.0) * re * 2.2;
+  p.z += cos(aSeed * 33.0 + re * 3.0) * re * 2.2;
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float pulse = 0.75 + 0.25 * sin(uTime * 2.0 + aSeed * 30.0);
+  gl_PointSize = uPx * (0.6 + aSeed * 0.8) * pulse * (1.0 + on * 0.6) / -mv.z;
+  vA = on * max(uUnder, smoothstep(0.05, 0.25, r));
+  vSeed = aSeed;
+}
+`;
+const nodeFrag = /* glsl */ `
+varying float vA; varying float vSeed;
+void main(){
+  float d = length(gl_PointCoord - 0.5);
+  float a = pow(smoothstep(0.5, 0.0, d), 2.5) * vA;
+  vec3 col = mix(vec3(0.3, 1.0, 0.72), vec3(0.45, 0.9, 1.0), vSeed) * 3.0;
+  gl_FragColor = vec4(col * a, a);
+}
+`;
+const linkVert = /* glsl */ `
+attribute float aOrder;
+uniform float uReveal; uniform float uRise; uniform float uUnder;
+varying float vA;
+void main(){
+  vA = smoothstep(aOrder, aOrder + 0.1, uReveal * 1.1) * (1.0 - smoothstep(0.0, 0.3, uRise)) * uUnder;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+const linkFrag = /* glsl */ `
+varying float vA;
+void main(){ gl_FragColor = vec4(vec3(0.2, 0.85, 0.7) * vA * 0.6, 1.0); }
+`;
+
+/* ───────────── particles: marine snow + bubbles ───────────── */
+
+const snowVert = /* glsl */ `
+${COMMON}
+attribute float aSeed;
+uniform float uPx;
+varying float vA;
+void main(){
+  vec3 p = position;
+  p.x += mod(uTime * 0.05 * (0.5 + aSeed), 1.0) * 0.6 + sin(uTime * 0.2 + aSeed * 20.0) * 0.15;
+  p.y += sin(uTime * 0.15 + aSeed * 12.0) * 0.25 - mod(uTime * 0.03 * aSeed, 1.0) * 0.4;
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = uPx * (0.25 + aSeed * 0.5) / -mv.z;
+  vA = uUnder * smoothstep(30.0, 4.0, -mv.z) * (0.35 + 0.65 * aSeed);
+}
+`;
+const snowFrag = /* glsl */ `
+varying float vA;
+void main(){
+  float d = length(gl_PointCoord - 0.5);
+  float a = smoothstep(0.5, 0.1, d) * vA;
+  gl_FragColor = vec4(vec3(0.5, 0.75, 0.8) * a * 0.6, a);
+}
+`;
+const bubbleVert = /* glsl */ `
+${COMMON}
+attribute float aSeed;
+uniform float uPx; uniform float uBubbles;
+varying float vA;
+void main(){
+  vec3 p = position;
+  float cycle = mod(uTime * (0.35 + aSeed * 0.5) + aSeed * 7.0, 1.0);
+  p.y = mix(-3.2, -0.05, cycle);
+  p.x += sin(uTime * 3.0 + aSeed * 30.0) * 0.04 * (1.0 + cycle);
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = uPx * (0.18 + aSeed * aSeed * 0.75) / -mv.z;
+  vA = uBubbles * uUnder * smoothstep(0.0, 0.1, cycle) * smoothstep(1.0, 0.85, cycle);
+}
+`;
+const bubbleFrag = /* glsl */ `
+varying float vA;
+void main(){
+  float d = length(gl_PointCoord - 0.5);
+  float ring = smoothstep(0.5, 0.42, d) * smoothstep(0.26, 0.4, d);
+  float spot = smoothstep(0.14, 0.0, length(gl_PointCoord - vec2(0.36, 0.34)));
+  float a = (ring * 0.9 + spot) * vA;
+  gl_FragColor = vec4(vec3(0.6, 0.9, 0.95) * a, a);
+}
+`;
+
+/* ───────────── light shafts (screen-aligned, underwater only) ───────────── */
+
+const shaftVert = /* glsl */ `
+varying vec2 vNdc;
+void main(){ vNdc = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+const shaftFrag = /* glsl */ `
+${COMMON}
+uniform mat4 uInvProj; uniform mat4 uCamWorld; uniform float uCamDepth;
+varying vec2 vNdc;
+void main(){
+  if (uUnder < 0.5) discard;
+  vec4 v = uInvProj * vec4(vNdc, 1.0, 1.0);
+  vec3 d = normalize((uCamWorld * vec4(v.xyz / v.w, 0.0)).xyz);
+  vec3 s = normalize(vec3(uSunDir.x * 0.35, 1.0, uSunDir.z * 0.35));
+  vec3 u = normalize(cross(s, vec3(0.0, 0.0, 1.0)));
+  vec3 w = cross(s, u);
+  float phi = atan(dot(d, w), dot(d, u));
+  float r = 0.5 + 0.5 * sin(phi * 7.0 + 1.4 * sin(phi * 3.0 + uTime * 0.2));
+  r *= 0.5 + 0.5 * sin(phi * 13.0 - uTime * 0.15 + 2.0 * sin(phi * 2.0 + 1.0));
+  r *= r;
+  float fall = smoothstep(-0.2, 0.95, dot(d, s));
+  vec3 col = vec3(0.1, 0.48, 0.5) * r * fall * exp(-uCamDepth * 0.12) * 0.55;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+/* ───────────── camera path ───────────── */
 
 type Key = { p: number; pos: [number, number, number]; look: [number, number, number] };
 const KEYS: Key[] = [
-  { p: 0.0, pos: [0, 1.1, 8.6], look: [0, 0.55, 0] },
-  { p: 0.3, pos: [0, 0.12, 7.6], look: [0, 0.05, 0] },
-  { p: 0.56, pos: [0.5, -2.6, 11.4], look: [0, -1.9, 0] },
-  { p: 1.0, pos: [-0.8, -2.0, 14.8], look: [0, -1.5, 0] },
+  { p: 0.0, pos: [0.0, 2.4, 14.5], look: [0, 0.9, 0] },
+  { p: 0.15, pos: [1.0, 1.3, 10.2], look: [0, 0.6, 0] },
+  { p: 0.26, pos: [1.6, 0.35, 7.6], look: [0, -0.1, 0] },
+  { p: 0.31, pos: [1.5, -0.6, 7.3], look: [0, -1.4, 0] },
+  { p: 0.48, pos: [-2.6, -3.6, 12.8], look: [0, -3.2, 0] },
+  { p: 0.66, pos: [-1.0, -6.2, 10.0], look: [0, -4.4, 0] },
+  { p: 0.82, pos: [1.6, -2.8, 10.4], look: [0, -0.6, 0] },
+  { p: 0.91, pos: [1.0, 0.7, 13.0], look: [0, 1.4, 0] },
+  { p: 1.0, pos: [-0.4, 2.9, 18.5], look: [0, 2.6, 0] },
 ];
-
-function sampleKeys(p: number, pos: THREE.Vector3, look: THREE.Vector3) {
-  for (let i = 0; i < KEYS.length - 1; i++) {
-    const a = KEYS[i], b = KEYS[i + 1];
-    if (p <= b.p || i === KEYS.length - 2) {
-      const t = smooth(a.p, b.p, p);
-      pos.set(...a.pos).lerp(new THREE.Vector3(...b.pos), t);
-      look.set(...a.look).lerp(new THREE.Vector3(...b.look), t);
-      return;
-    }
-  }
-}
+const INTRO_POS = new THREE.Vector3(0, 7, 27);
+const INTRO_LOOK = new THREE.Vector3(0, 2.2, 0);
 
 /* ───────────── scene ───────────── */
 
+function makeUniforms() {
+  return {
+    uTime: { value: 12 },
+    uSunDir: { value: new THREE.Vector3(0.16, 0.2, -0.97).normalize() },
+    uMoonColor: { value: new THREE.Color("#dfe9ff") },
+    uAurora: { value: 1 },
+    uUnder: { value: 0 },
+    uFogColor: { value: new THREE.Color("#06506a") },
+    uHorizon: { value: new THREE.Color("#1d4a5e") },
+    uClarity: { value: 16 },
+  };
+}
+
+const FOG_TOP = new THREE.Color("#06506a");
+const FOG_DEEP = new THREE.Color("#021a26");
+const BERG_POS = new THREE.Vector3(0, 0, 0);
+const BERG_SCALE = 1.15;
+
 function Scene({ progress, still, intro }: { progress: MotionValue<number>; still: boolean; intro: boolean }) {
-  const introStart = useRef<number | null>(null);
-  const { camera, scene, size } = useThree();
-  const berg = useRef<THREE.Group>(null);
-  const aurora = useRef<THREE.ShaderMaterial>(null);
-  const auroraMesh = useRef<THREE.Mesh>(null);
-  const water = useRef<THREE.ShaderMaterial>(null);
-  const glow = useRef<THREE.ShaderMaterial>(null);
-  const snow = useRef<THREE.ShaderMaterial>(null);
-  const rays = useRef<THREE.ShaderMaterial>(null);
-  const tmpPos = useMemo(() => new THREE.Vector3(), []);
-  const tmpLook = useMemo(() => new THREE.Vector3(), []);
-  const curLook = useRef(new THREE.Vector3(0, 0.55, 0));
+  const { camera, size, gl } = useThree();
+  const U = useMemo(makeUniforms, []);
+  const dome = useRef<THREE.Mesh>(null);
+  const smoothP = useRef(progress.get());
+  const introT = useRef(still ? 1 : 0);
+  const pointer = useRef(new THREE.Vector2());
 
-  const geometry = useMemo(makeIceberg, []);
-  const rayUniforms = useMemo(() => ({ uTime: { value: 0 }, uOpacity: { value: 0 } }), []);
+  const berg = useMemo(() => makeIceberg(0), []);
+  const ocean = useMemo(() => makeOcean(), []);
 
-  const glowGeo = useMemo(() => {
-    const src = geometry.attributes.position;
-    const nrm = geometry.attributes.normal;
-    const pts: number[] = [];
-    const delays: number[] = [];
-    for (let i = 0; i < src.count; i += 7) {
-      const y = src.getY(i);
-      if (y > -0.35 || hash3(i, 1, 2) > 0.55) continue;
-      pts.push(src.getX(i) + nrm.getX(i) * 0.04, y + nrm.getY(i) * 0.04, src.getZ(i) + nrm.getZ(i) * 0.04);
-      delays.push(Math.min(1, (-y / 5) * 0.75 + hash3(i, 3, 4) * 0.25));
+  const bergR = useMemo(() => {
+    const p = berg.attributes.position;
+    let mx = 0, mz = 0;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (y < 0 && y > -1.6) {
+        mx = Math.max(mx, Math.abs(p.getX(i)));
+        mz = Math.max(mz, Math.abs(p.getZ(i)));
+      }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    g.setAttribute("aDelay", new THREE.Float32BufferAttribute(delays, 1));
-    return g;
-  }, [geometry]);
+    return new THREE.Vector2(mx * BERG_SCALE, mz * BERG_SCALE);
+  }, [berg]);
 
-  const snowGeo = useMemo(() => {
-    const n = 700;
-    const p = new Float32Array(n * 3);
-    const s = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      p[i * 3] = (hash3(i, 0, 1) - 0.5) * 26;
-      p[i * 3 + 1] = -hash3(i, 2, 3) * 9;
-      p[i * 3 + 2] = (hash3(i, 4, 5) - 0.5) * 18;
-      s[i] = hash3(i, 6, 7);
+  const path = useMemo(
+    () => ({
+      pos: new THREE.CatmullRomCurve3(KEYS.map((k) => new THREE.Vector3(...k.pos)), false, "centripetal"),
+      look: new THREE.CatmullRomCurve3(KEYS.map((k) => new THREE.Vector3(...k.look)), false, "centripetal"),
+    }),
+    [],
+  );
+
+  const mats = useMemo(() => {
+    const sky = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false });
+    const water = new THREE.ShaderMaterial({
+      uniforms: { ...U, uBergR: { value: bergR } },
+      vertexShader: oceanVert,
+      fragmentShader: oceanFrag,
+      side: THREE.DoubleSide,
+    });
+    const ice = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: iceVert, fragmentShader: iceFrag });
+    const extra = { uReveal: { value: 0 }, uRise: { value: 0 }, uPx: { value: 300 }, uBubbles: { value: 0 } };
+    const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } as const;
+    const nodes = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: nodeVert, fragmentShader: nodeFrag, ...add });
+    const links = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: linkVert, fragmentShader: linkFrag, ...add });
+    const snow = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: snowVert, fragmentShader: snowFrag, ...add });
+    const bubbles = new THREE.ShaderMaterial({ uniforms: { ...U, ...extra }, vertexShader: bubbleVert, fragmentShader: bubbleFrag, ...add });
+    const shafts = new THREE.ShaderMaterial({
+      uniforms: { ...U, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamDepth: { value: 0 } },
+      vertexShader: shaftVert,
+      fragmentShader: shaftFrag,
+      ...add,
+      depthTest: false,
+    });
+    return { sky, water, ice, nodes, links, snow, bubbles, shafts, extra };
+  }, [U, bergR]);
+
+  /* nodes sampled from the submerged surface, linked to their nearest neighbours */
+  const network = useMemo(() => {
+    const rand = rng(7);
+    const p = berg.attributes.position;
+    const nrm = berg.attributes.normal;
+    const m = new THREE.Matrix4().compose(BERG_POS, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, 0)), new THREE.Vector3().setScalar(BERG_SCALE));
+    const pts: THREE.Vector3[] = [];
+    const v = new THREE.Vector3(), n = new THREE.Vector3();
+    for (let i = 0; i < p.count && pts.length < 170; i++) {
+      const j = Math.floor(rand() * p.count);
+      v.fromBufferAttribute(p, j);
+      if (v.y > -0.6) continue;
+      n.fromBufferAttribute(nrm, j);
+      pts.push(v.clone().addScaledVector(n, 0.05).applyMatrix4(m));
     }
+    const origin = new THREE.Vector3(1.4, -2.2, 1.6);
+    const maxD = Math.max(...pts.map((q) => q.distanceTo(origin)));
+    const order = pts.map((q) => q.distanceTo(origin) / maxD);
+    const seeds = pts.map(() => rand());
+    const pos = new Float32Array(pts.flatMap((q) => [q.x, q.y, q.z]));
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-    g.setAttribute("aSeed", new THREE.BufferAttribute(s, 1));
-    return g;
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("aSeed", new THREE.BufferAttribute(new Float32Array(seeds), 1));
+    g.setAttribute("aOrder", new THREE.BufferAttribute(new Float32Array(order), 1));
+    const seg: number[] = [], segOrder: number[] = [];
+    const seen = new Set<string>();
+    pts.forEach((a, i) => {
+      const near = pts
+        .map((b, j) => ({ j, d: a.distanceTo(b) }))
+        .filter((o) => o.j !== i)
+        .sort((x, y) => x.d - y.d)
+        .slice(0, 2);
+      for (const { j, d } of near) {
+        const key = i < j ? `${i}-${j}` : `${j}-${i}`;
+        if (seen.has(key) || d > 1.6) continue;
+        seen.add(key);
+        const b = pts[j];
+        seg.push(a.x, a.y, a.z, b.x, b.y, b.z);
+        const o = Math.max(order[i], order[j]);
+        segOrder.push(o, o);
+      }
+    });
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(seg), 3));
+    lg.setAttribute("aOrder", new THREE.BufferAttribute(new Float32Array(segOrder), 1));
+    return { g, lg };
+  }, [berg]);
+
+  const particles = useMemo(() => {
+    const rand = rng(21);
+    const make = (count: number, fill: (i: number) => [number, number, number]) => {
+      const pos = new Float32Array(count * 3);
+      const seed = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        pos.set(fill(i), i * 3);
+        seed[i] = rand();
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+      return g;
+    };
+    return {
+      snow: make(1400, () => [(rand() - 0.5) * 22, -0.3 - rand() * 11, -6 + rand() * 22]),
+      bubbles: make(240, () => [-0.6 + rand() * 4.2, 0, 3.6 + rand() * 3.2]),
+    };
   }, []);
 
-  const night = useMemo(() => new THREE.Color("#050d16"), []);
-  const abyss = useMemo(() => new THREE.Color("#032636"), []);
-  const fog = useMemo(() => new THREE.Fog("#050d16", 14, 60), []);
-  const bg = useMemo(() => new THREE.Color("#050d16"), []);
+  const shaftGeo = useMemo(() => new THREE.PlaneGeometry(2, 2), []);
+  const tmp = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), c: new THREE.Color() }), []);
 
-  useMemo(() => {
-    scene.fog = fog;
-    scene.background = bg;
-  }, [scene, fog, bg]);
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => pointer.current.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, []);
 
-  useFrame((state, dt) => {
-    const t = still ? 0 : state.clock.elapsedTime;
-    const p = progress.get();
-    const narrow = size.width / size.height < 0.9;
+  const parallax = useRef(new THREE.Vector2());
 
-    // intro: the iceberg rises out of the water while the camera dollies in
-    if (intro && introStart.current === null) introStart.current = state.clock.elapsedTime;
-    const ip = still ? 1 : introStart.current === null ? 0 : smooth(0, 2.6, state.clock.elapsedTime - introStart.current);
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
+    const cam = camera as THREE.PerspectiveCamera;
+    if (!still) U.uTime.value += dt;
 
-    sampleKeys(p, tmpPos, tmpLook);
-    tmpPos.z += (1 - ip) * 4.5;
-    tmpPos.y += (1 - ip) * 1.2;
-    if (narrow) tmpPos.z *= 1.55;
-    if (!still) {
-      tmpPos.x += state.pointer.x * 0.35;
-      tmpPos.y += state.pointer.y * 0.18;
+    // lens shift: iceberg sits right of the text on wide screens, above it on narrow ones
+    const w = size.width, h = size.height;
+    if (w >= 1024) {
+      cam.fov = 36;
+      cam.setViewOffset(w * 1.32, h, 0, 0, w, h);
+    } else if (w / h < 0.85) {
+      cam.fov = 56;
+      cam.setViewOffset(w, h * 1.25, 0, h * 0.265, w, h);
+    } else {
+      cam.fov = 44;
+      cam.setViewOffset(w, h * 1.2, 0, h * 0.2, w, h);
     }
-    const k = 1 - Math.pow(0.0015, dt);
-    camera.position.lerp(tmpPos, k);
-    curLook.current.lerp(tmpLook, k);
-    camera.lookAt(curLook.current);
 
-    const under = smooth(0.25, -0.6, camera.position.y);
-    bg.copy(night).lerp(abyss, under);
-    fog.color.copy(bg);
-    fog.near = THREE.MathUtils.lerp(14, 2, under);
-    fog.far = THREE.MathUtils.lerp(60, 20, under);
-    if (auroraMesh.current) auroraMesh.current.visible = under < 0.98;
+    // scroll position with a little inertia, so the camera feels heavy
+    smoothP.current += (progress.get() - smoothP.current) * Math.min(1, dt * 5);
+    const p = Math.min(1, Math.max(0, smoothP.current));
 
-    if (berg.current) {
-      berg.current.rotation.y = t * 0.06 + p * 1.4;
-      berg.current.position.x = narrow ? 0 : THREE.MathUtils.lerp(1.9, 1.5, smooth(0.3, 0.6, p));
-      berg.current.position.y = Math.sin(t * 0.6) * 0.04 - (1 - ip) * 2.4;
-      berg.current.rotation.y += (1 - ip) * -1.2;
-    }
-    if (aurora.current) {
-      aurora.current.uniforms.uTime.value = t;
-      aurora.current.uniforms.uOpacity.value = 1 - under;
-    }
-    if (water.current) water.current.uniforms.uTime.value = t;
-    if (glow.current) {
-      glow.current.uniforms.uTime.value = t;
-      glow.current.uniforms.uReveal.value = smooth(0.4, 0.7, p) * 1.3;
-      glow.current.uniforms.uSize.value = size.height * 0.2;
-    }
-    if (rays.current) {
-      rays.current.uniforms.uTime.value = t;
-      rays.current.uniforms.uOpacity.value = under;
-    }
-    if (snow.current) {
-      snow.current.uniforms.uTime.value = t;
-      snow.current.uniforms.uOpacity.value = under;
-      snow.current.uniforms.uSize.value = size.height * 0.022;
-    }
+    let i = 0;
+    while (i < KEYS.length - 2 && p > KEYS[i + 1].p) i++;
+    const local = (p - KEYS[i].p) / (KEYS[i + 1].p - KEYS[i].p);
+    const u = (i + Math.min(1, Math.max(0, local))) / (KEYS.length - 1);
+    path.pos.getPoint(u, tmp.pos);
+    path.look.getPoint(u, tmp.look);
+
+    if (intro && introT.current < 1) introT.current = Math.min(1, introT.current + dt / 3.4);
+    const e = 1 - Math.pow(1 - introT.current, 3);
+    tmp.pos.lerpVectors(INTRO_POS, tmp.pos, e);
+    tmp.look.lerpVectors(INTRO_LOOK, tmp.look, e);
+
+    parallax.current.lerp(pointer.current, Math.min(1, dt * 2.5));
+    tmp.pos.x += parallax.current.x * 0.35;
+    tmp.pos.y -= parallax.current.y * 0.18;
+
+    cam.position.copy(tmp.pos);
+    cam.lookAt(tmp.look);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+
+    const camDepth = Math.max(0, -cam.position.y);
+    U.uUnder.value = cam.position.y < 0 ? 1 : 0;
+    tmp.c.copy(FOG_TOP).lerp(FOG_DEEP, smooth(0, 7, camDepth));
+    U.uFogColor.value.copy(tmp.c);
+    U.uAurora.value = 1 + smooth(0.9, 1, p) * 0.5;
+
+    mats.extra.uReveal.value = smooth(0.5, 0.74, p);
+    mats.extra.uRise.value = smooth(0.76, 1.0, p);
+    mats.extra.uBubbles.value = smooth(0.27, 0.3, p) * (1 - smooth(0.36, 0.46, p)) + smooth(0.8, 0.84, p) * (1 - smooth(0.88, 0.9, p));
+    mats.extra.uPx.value = h * gl.getPixelRatio() * 0.09;
+    mats.shafts.uniforms.uInvProj.value.copy(cam.projectionMatrixInverse);
+    mats.shafts.uniforms.uCamWorld.value.copy(cam.matrixWorld);
+    mats.shafts.uniforms.uCamDepth.value = camDepth;
+
+    dome.current?.position.copy(cam.position);
   });
 
   return (
     <>
-      <hemisphereLight args={["#bfefff", "#0b2233", 0.9]} />
-      <directionalLight position={[-4, 6, 5]} intensity={2.2} color="#eaf8ff" />
-      <directionalLight position={[5, 2, -6]} intensity={1.6} color="#5cf2b0" />
-      <pointLight position={[0, -5, 4]} intensity={10} distance={16} color="#7fd8ea" />
-      <pointLight position={[-4, -3, -2]} intensity={6} distance={12} color="#5cf2b0" />
-
-      <mesh ref={auroraMesh} position={[0, 7, -42]}>
-        <planeGeometry args={[150, 46]} />
-        <shaderMaterial
-          ref={aurora}
-          vertexShader={uvVert}
-          fragmentShader={auroraFrag}
-          uniforms={{ uTime: { value: 0 }, uOpacity: { value: 1 } }}
-          transparent
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-          fog={false}
-        />
+      <mesh ref={dome} material={mats.sky} renderOrder={1} frustumCulled={false}>
+        <sphereGeometry args={[150, 48, 24]} />
       </mesh>
-
-      <group ref={berg}>
-        <mesh geometry={geometry}>
-          <meshPhysicalMaterial
-            color="#d9f2fa"
-            roughness={0.32}
-            metalness={0}
-            clearcoat={1}
-            clearcoatRoughness={0.25}
-            sheen={0.6}
-            sheenColor="#7fd8ea"
-            emissive="#0b3346"
-            emissiveIntensity={0.35}
-            flatShading
-          />
-        </mesh>
-        <points geometry={glowGeo} renderOrder={3}>
-          <shaderMaterial
-            ref={glow}
-            vertexShader={glowVert}
-            fragmentShader={glowFrag}
-            uniforms={{ uTime: { value: 0 }, uReveal: { value: 0 }, uSize: { value: 40 }, uColor: { value: new THREE.Color("#5cf2b0") } }}
-            transparent
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </points>
-      </group>
-
-      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
-        <planeGeometry args={[160, 160, 1, 1]} />
-        <shaderMaterial
-          ref={water}
-          vertexShader={worldVert}
-          fragmentShader={waterFrag}
-          uniforms={{ uTime: { value: 0 } }}
-          transparent
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-
-      {[-5, -2.2, 0.6, 3.4, 6].map((x, i) => (
-        <mesh key={x} position={[x, -5, -3 - i * 0.8]} rotation={[0, 0, 0.18 + i * 0.03]} renderOrder={1}>
-          <planeGeometry args={[1.4 + (i % 2) * 0.9, 11]} />
-          <shaderMaterial
-            ref={i === 0 ? rays : undefined}
-            vertexShader={uvVert}
-            fragmentShader={rayFrag}
-            uniforms={rayUniforms}
-            transparent
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            side={THREE.DoubleSide}
-            fog={false}
-          />
-        </mesh>
-      ))}
-
-      <points geometry={snowGeo} renderOrder={4}>
-        <shaderMaterial
-          ref={snow}
-          vertexShader={snowVert}
-          fragmentShader={snowFrag}
-          uniforms={{ uTime: { value: 0 }, uSize: { value: 18 }, uOpacity: { value: 0 } }}
-          transparent
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </points>
+      <mesh geometry={ocean} material={mats.water} position={[0, 0, 4]} frustumCulled={false} />
+      <mesh geometry={berg} material={mats.ice} position={BERG_POS} rotation={[0, 0.4, 0]} scale={BERG_SCALE} />
+      {/* distant bergs: one pinnacle, one tabular, one small */}
+      <mesh geometry={berg} material={mats.ice} position={[-16, 0, -34]} rotation={[0, 2.1, 0]} scale={[1.1, 0.9, 1.1]} />
+      <mesh geometry={berg} material={mats.ice} position={[26, 0, -52]} rotation={[0, -1.2, 0]} scale={[2.4, 0.55, 1.8]} />
+      <mesh geometry={berg} material={mats.ice} position={[-38, 0, -66]} rotation={[0, 0.9, 0]} scale={0.8} />
+      <points geometry={network.g} material={mats.nodes} frustumCulled={false} />
+      <lineSegments geometry={network.lg} material={mats.links} frustumCulled={false} />
+      <points geometry={particles.snow} material={mats.snow} frustumCulled={false} />
+      <points geometry={particles.bubbles} material={mats.bubbles} frustumCulled={false} />
+      <mesh geometry={shaftGeo} material={mats.shafts} renderOrder={10} frustumCulled={false} />
     </>
+  );
+}
+
+function Effects() {
+  const { size } = useThree();
+  const small = size.width < 768;
+  return (
+    <EffectComposer multisampling={small ? 0 : 4}>
+      <Bloom mipmapBlur intensity={0.95} luminanceThreshold={0.7} luminanceSmoothing={0.25} radius={0.78} />
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <Vignette offset={0.28} darkness={0.72} />
+      <Noise premultiply opacity={0.32} />
+    </EffectComposer>
   );
 }
 
@@ -406,15 +794,29 @@ export default function IcebergScene({
   intro: boolean;
   fallback: React.ReactNode;
 }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: "120px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <Canvas
-      dpr={[1, 1.75]}
-      camera={{ fov: 38, position: [0, 1.1, 8.6], near: 0.1, far: 200 }}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
-      fallback={fallback}
-      aria-hidden
-    >
-      <Scene progress={progress} still={still} intro={intro} />
-    </Canvas>
+    <div ref={wrap} className="h-full w-full">
+      <Canvas
+        dpr={[1, 1.5]}
+        frameloop={visible ? "always" : "never"}
+        camera={{ fov: 36, position: INTRO_POS.toArray(), near: 0.1, far: 400 }}
+        gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
+        fallback={fallback}
+        aria-hidden
+      >
+        <Scene progress={progress} still={still} intro={intro} />
+        <Effects />
+      </Canvas>
+    </div>
   );
 }

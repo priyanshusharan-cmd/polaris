@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import clsx from "clsx";
 import { ArrowDownUp, ArrowUpRight, Download, Eye, LayoutGrid, List, Search, X } from "lucide-react";
+import { ClipReveal } from "@/components/fx";
 import { Card, Enter, formatDate, formatNumber, PageHeader, Photo, TypeBadge } from "@/components/ui";
 import { usePolaris } from "@/lib/store";
 import { expeditionById } from "@/data/expeditions";
@@ -161,12 +162,7 @@ export function ArchiveBrowser() {
   return (
     <>
       <PageHeader
-        eyebrow="Knowledge archive"
-        title={
-          <>
-            Every report, dataset and <em>paper</em> in one place
-          </>
-        }
+        title="Every report, dataset and paper in one place"
         lede="Search published records from India's polar expeditions. Open items download straight away; restricted datasets take a short access request."
       >
         <form role="search" onSubmit={(e) => e.preventDefault()} className="relative max-w-3xl">
@@ -290,7 +286,7 @@ export function ArchiveBrowser() {
 
         {/* count + pills */}
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-          <p className="mono text-sm text-frost" aria-live="polite">
+          <p className="tabular text-sm text-frost" aria-live="polite">
             {ready ? `${count} ${count === 1 ? "resource" : "resources"}` : "Loading resources"}
           </p>
           <ul className="flex flex-wrap items-center gap-2">
@@ -403,7 +399,7 @@ function SelectField({
 
 function Stats({ r }: { r: Resource }) {
   return (
-    <span className="mono flex items-center gap-4 text-xs text-mist">
+    <span className="tabular flex items-center gap-4 text-xs text-mist">
       <span className="inline-flex items-center gap-1.5" title="Views">
         <Eye size={13} aria-hidden />
         <span className="sr-only">Views</span>
@@ -422,7 +418,9 @@ function GridCard({ r }: { r: Resource }) {
   return (
     <Card href={`/archive/item/?id=${r.id}`} className="h-full">
       <div className="relative">
-        <Photo base={coverOf(r)} alt={`Cover image for ${r.title}`} className="aspect-[16/10]" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 420px" />
+        <ClipReveal className="aspect-[16/10]">
+          <Photo base={coverOf(r)} alt={`Cover image for ${r.title}`} className="h-full w-full" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 420px" />
+        </ClipReveal>
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-night/70 via-transparent to-transparent opacity-0 transition-opacity duration-500 ease-[var(--ease-out)] group-hover:opacity-100"
@@ -444,13 +442,13 @@ function GridCard({ r }: { r: Resource }) {
       <div className="flex flex-col gap-3 p-5">
         <h3 className="line-clamp-2 text-[17px] font-medium leading-snug tracking-[-0.01em] text-ice">{r.title}</h3>
         <p className="line-clamp-1 text-sm text-frost">
-          {r.authors.join(", ")} · {formatDate(r.date)}
+          {r.authors.join(", ")}, {formatDate(r.date)}
         </p>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
           <Stats r={r} />
           <ul className="flex flex-wrap gap-1.5">
             {r.tags.slice(0, 2).map((t) => (
-              <li key={t} className="rounded-full border border-line px-2.5 py-0.5 text-[11px] text-mist">
+              <li key={t} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-mist">
                 {t}
               </li>
             ))}
@@ -476,7 +474,7 @@ function ListRow({ r }: { r: Resource }) {
         </div>
         <ul className="hidden flex-wrap gap-1.5 lg:flex lg:w-52 lg:shrink-0">
           {r.tags.slice(0, 3).map((t) => (
-            <li key={t} className="rounded-full border border-line px-2.5 py-0.5 text-[11px] text-mist">
+            <li key={t} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-mist">
               {t}
             </li>
           ))}

@@ -294,7 +294,7 @@ function DropZone({ name, size, error, onFile }: { name: string; size: number; e
                 </span>
                 <div className="min-w-0 text-left">
                   <p className="max-w-[32ch] truncate text-[15px] text-ice">{name}</p>
-                  <p className="mono text-[12px] text-mist">{fmtSize(size)} · stays in your browser</p>
+                  <p className="tabular text-xs text-mist">{fmtSize(size)}, stays in your browser</p>
                 </div>
                 <Button type="button" variant="ghost" onClick={() => ref.current?.click()}>
                   Choose another file
@@ -456,15 +456,15 @@ export function UploadWizard() {
                           i > step && "border-line-strong bg-night text-mist",
                         )}
                       >
-                        {i < step ? <Check size={16} aria-hidden /> : <span className="mono">{i + 1}</span>}
+                        {i < step ? <Check size={16} aria-hidden /> : <span className="tabular">{i + 1}</span>}
                       </motion.span>
                     </button>
-                    <span className={clsx("mt-1 hidden px-1 text-[12px] sm:block", i === step ? "text-ice" : "text-mist")}>{s}</span>
+                    <span className={clsx("mt-1 hidden px-1 text-xs sm:block", i === step ? "text-ice" : "text-mist")}>{s}</span>
                   </li>
                 ))}
               </ol>
-              <p className="mono mb-6 text-[12px] uppercase tracking-[0.1em] text-glacier sm:hidden">
-                Step {step + 1} of 4 · {steps[step]}
+              <p className="tabular mb-6 text-xs text-glacier sm:hidden">
+                Step {step + 1} of 4: {steps[step]}
               </p>
 
               <div className="overflow-hidden">
@@ -480,7 +480,7 @@ export function UploadWizard() {
                           <p className="mt-3 text-[15px] leading-relaxed text-frost">
                             This is the card visitors see in the archive once an admin approves and publishes it.
                           </p>
-                          <dl className="mono mt-6 space-y-2 text-[12px] text-mist">
+                          <dl className="tabular mt-6 space-y-2 text-xs text-mist">
                             <div className="flex justify-between gap-4"><dt>File</dt><dd className="truncate text-frost">{f.fileName}</dd></div>
                             <div className="flex justify-between gap-4"><dt>Size</dt><dd className="text-frost">{fmtSize(f.fileSize)}</dd></div>
                             <div className="flex justify-between gap-4"><dt>Expedition</dt><dd className="text-frost">{expeditions.find((e) => e.id === f.expeditionId)?.code ?? "None"}</dd></div>
@@ -536,8 +536,8 @@ export function UploadWizard() {
                       <Link href={`/archive/item/?id=${r.id}`} className="block truncate text-[15px] text-ice hover:text-glacier">
                         {r.title}
                       </Link>
-                      <p className="mono mt-1 text-[11px] uppercase tracking-[0.08em] text-mist">
-                        {r.type} · {formatDate(r.date)}
+                      <p className="tabular mt-1 text-xs text-mist">
+                        {r.type}, {formatDate(r.date)}
                       </p>
                     </div>
                     <motion.div key={r.status} initial={reduce ? false : { scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 400, damping: 22 }}>
@@ -600,7 +600,7 @@ function StepOne({ f, set, errors }: StepProps) {
             <option value="">No linked expedition</option>
             {expeditions.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.code} · {x.season}
+                {x.code}, {x.season}
               </option>
             ))}
           </select>

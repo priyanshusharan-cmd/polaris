@@ -78,7 +78,7 @@ export function ReviewBoard() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="mono text-[12px] text-mist">{resources.length} resources in the repository</p>
+        <p className="tabular text-xs text-mist">{resources.length} resources in the repository</p>
         <div className="flex items-center gap-2">
           <AnimatePresence mode="wait" initial={false}>
             {confirming ? (
@@ -125,7 +125,7 @@ export function ReviewBoard() {
               <h2 id={`col-${c.id}`} className="flex items-center gap-2 px-2 pb-3 pt-2 text-sm font-medium text-ice">
                 <span className={clsx("h-2 w-2 rounded-full", c.dot)} aria-hidden />
                 {c.title}
-                <span className="mono ml-auto text-[12px] text-mist">{grouped[c.id].length}</span>
+                <span className="tabular ml-auto text-xs text-mist">{grouped[c.id].length}</span>
               </h2>
               <ul className="flex min-h-[88px] flex-col gap-3">
                 {grouped[c.id].map((r) => (
@@ -172,8 +172,8 @@ function BoardCard({ r, onOpen }: { r: Resource; onOpen: (el: HTMLElement) => vo
       </div>
       <div className="p-3.5">
         <h3 className="line-clamp-2 text-[14px] font-medium leading-snug text-ice">{r.title}</h3>
-        <p className="mono mt-2 truncate text-[11px] text-mist">{r.authors.join(", ")}</p>
-        <p className="mono mt-0.5 text-[11px] text-mist">{formatDate(r.date)}</p>
+        <p className="tabular mt-2 truncate text-xs text-mist">{r.authors.join(", ")}</p>
+        <p className="tabular mt-0.5 text-xs text-mist">{formatDate(r.date)}</p>
       </div>
     </button>
   );
@@ -280,13 +280,13 @@ function Drawer({
             {[
               ["Authors", r.authors.join(", ")],
               ["Submitted", formatDate(r.date)],
-              ["Expedition", exp ? `${exp.code} · ${exp.season}` : "Not linked"],
+              ["Expedition", exp ? `${exp.code}, ${exp.season}` : "Not linked"],
               ["Access", r.access === "open" ? "Open" : "Restricted"],
               ["Details", detail(r)],
               ["Tags", r.tags.join(", ")],
             ].map(([k, v]) => (
               <div key={k}>
-                <dt className="mono text-[11px] uppercase tracking-[0.1em] text-mist">{k}</dt>
+                <dt className="tabular text-xs text-mist">{k}</dt>
                 <dd className="mt-1 text-ice">{v}</dd>
               </div>
             ))}
@@ -378,8 +378,8 @@ function Drawer({
                       <p className="text-[14px] text-ice">
                         {statusLabel[h.from]} <span className="text-mist">→</span> {statusLabel[h.to]}
                       </p>
-                      <p className="mono mt-0.5 text-[11px] text-mist">
-                        {h.by} · {new Date(h.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      <p className="tabular mt-0.5 text-xs text-mist">
+                        {h.by}, {new Date(h.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                       </p>
                       {h.note && <p className="mt-2 rounded-[var(--radius-sm)] border border-line bg-panel p-3 text-[13px] leading-relaxed text-frost">{h.note}</p>}
                     </motion.li>
@@ -399,10 +399,10 @@ function detail(r: Resource) {
     case "report":
       return `${r.pages} pages`;
     case "dataset":
-      return `${r.format} · ${r.variables.length} variables`;
+      return `${r.format}, ${r.variables.length} variables`;
     case "publication":
       return r.journal + (r.volume ? ` ${r.volume}` : "");
     default:
-      return `${r.kind}${r.durationSec ? ` · ${r.durationSec}s` : ""} · ${r.credit}`;
+      return `${r.kind}${r.durationSec ? `, ${r.durationSec}s` : ""}, ${r.credit}`;
   }
 }

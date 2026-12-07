@@ -32,7 +32,7 @@ export function Field({
         <label htmlFor={id} className="text-sm font-medium text-ice">
           {label}
         </label>
-        {aside && <span className="mono text-[11px] text-mist">{aside}</span>}
+        {aside && <span className="tabular text-xs text-mist">{aside}</span>}
       </div>
       {children({ id, "aria-invalid": !!error, "aria-describedby": error || hint ? msgId : undefined })}
       <div id={msgId} className="min-h-0">

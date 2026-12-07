@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { LayoutGroup, motion } from "motion/react";
 import { Chip } from "@/components/ui";
-import { Count, SplitWords } from "@/components/home/fx";
+import { Count } from "@/components/home/fx";
+import { Reveal, SplitReveal } from "@/components/fx";
 import { expeditions } from "@/data/expeditions";
 import { publishedResources } from "@/data/resources";
 import type { Region } from "@/lib/types";
@@ -30,11 +31,11 @@ export function Explorer() {
     <>
       <section aria-labelledby="exp-timeline" className="pb-20 md:pb-28">
         <div className="wrap">
-          <h2 id="exp-timeline" className="display text-[clamp(32px,4.5vw,60px)]">
-            <SplitWords text="Expedition timeline" />
+          <h2 id="exp-timeline" className="display text-[clamp(34px,4.6vw,68px)]">
+            <SplitReveal inView segments="Expedition timeline" />
           </h2>
 
-          <div className="mt-8 grid grid-cols-3 gap-4 border-y border-line py-6 md:max-w-[640px]">
+          <Reveal className="mt-8 grid grid-cols-3 gap-4 border-y border-line py-6 md:max-w-[640px]">
             {[
               { v: items.length, l: "Expeditions" },
               { v: people, l: "Members" },
@@ -45,7 +46,7 @@ export function Explorer() {
                 <span className="mt-1 block text-sm text-mist">{s.l}</span>
               </div>
             ))}
-          </div>
+          </Reveal>
 
           <LayoutGroup>
             <div role="group" aria-label="Filter by region" className="mt-8 flex flex-wrap gap-2">
@@ -85,15 +86,17 @@ export function Explorer() {
 
       <section aria-labelledby="exp-map" className="bg-deep py-20 md:py-28">
         <div className="wrap">
-          <h2 id="exp-map" className="display text-[clamp(32px,4.5vw,60px)]">
-            Stations on the map
+          <h2 id="exp-map" className="display text-[clamp(34px,4.6vw,68px)]">
+            <SplitReveal inView segments="Stations on the map" />
           </h2>
-          <p className="mt-4 max-w-[52ch] text-frost">
-            Maitri, Bharati and the closed Dakshin Gangotri sit on the East Antarctic coast. Hover or focus a marker for details.
-          </p>
-          <div className="mt-10">
+          <Reveal delay={0.1}>
+            <p className="mt-4 max-w-[52ch] text-frost">
+              Maitri, Bharati and the closed Dakshin Gangotri sit on the East Antarctic coast. Hover or focus a marker for details.
+            </p>
+          </Reveal>
+          <Reveal className="mt-10" delay={0.1} y={40}>
             <StationMap />
-          </div>
+          </Reveal>
         </div>
       </section>
     </>

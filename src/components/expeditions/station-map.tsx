@@ -71,14 +71,15 @@ export function StationMap() {
               strokeWidth="0.45"
               strokeLinejoin="round"
               initial={reduced ? false : { pathLength: 0, fillOpacity: 0 }}
-              animate={{ pathLength: 1, fillOpacity: 1 }}
+              whileInView={{ pathLength: 1, fillOpacity: 1 }}
+              viewport={{ once: true, amount: 0.4 }}
               transition={{ duration: 2.2, ease: [0.22, 1, 0.36, 1] }}
             />
             <path d={path} fill="none" stroke="var(--glacier)" strokeOpacity="0.18" strokeWidth="1.6" transform={`translate(${CX} ${CY}) scale(0.94) translate(${-CX} ${-CY})`} />
-            <text x="50" y="3.5" textAnchor="middle" fontSize="2.2" fill="var(--mist)" className="mono">
+            <text x="50" y="3.5" textAnchor="middle" fontSize="2.2" fill="var(--mist)" className="tabular">
               0°
             </text>
-            <text x="97" y="89" textAnchor="end" fontSize="2.2" fill="var(--mist)" className="mono">
+            <text x="97" y="89" textAnchor="end" fontSize="2.2" fill="var(--mist)" className="tabular">
               60°S
             </text>
           </svg>
@@ -110,7 +111,7 @@ export function StationMap() {
                 />
                 <span
                   aria-hidden
-                  className={`mono pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[11px] text-frost ${labelLeft ? "right-full mr-1" : "left-full ml-1"}`}
+                  className={`tabular pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-xs text-frost ${labelLeft ? "right-full mr-1" : "left-full ml-1"}`}
                 >
                   {s.name}
                 </span>
@@ -131,8 +132,8 @@ export function StationMap() {
                 role="status"
               >
                 <p className="display text-2xl">{current.name}</p>
-                <p className="mono mt-1 text-[11px] uppercase tracking-[0.08em] text-glacier">
-                  Est. {current.established} · {current.status === "active" ? "Active" : "Decommissioned"}
+                <p className="tabular mt-1 text-xs text-glacier">
+                  Est. {current.established}, {current.status === "active" ? "active" : "decommissioned"}
                 </p>
                 <p className="mt-2 text-[13px] leading-snug text-frost">{current.location}</p>
               </motion.div>
@@ -152,8 +153,8 @@ export function StationMap() {
                 sizes="(max-width: 768px) 100vw, 300px"
               />
               <div className="p-5">
-                <p className="mono text-[11px] uppercase tracking-[0.08em] text-glacier">
-                  {s.region === "arctic" ? "Arctic" : "Himalaya"} · Est. {s.established}
+                <p className="tabular text-xs text-glacier">
+                  {s.region === "arctic" ? "Arctic" : "Himalaya"}, est. {s.established}
                 </p>
                 <h3 className="display mt-1 text-3xl">{s.name}</h3>
                 <p className="mt-1 text-sm text-frost">{s.location}</p>

@@ -34,11 +34,9 @@ export function ResourcePreviewCard({ resource, className }: { resource: Resourc
       <div className="p-5">
         <h3 className="text-lg font-medium leading-snug tracking-[-0.01em] text-ice">{resource.title || "Untitled resource"}</h3>
         <p className="mt-2 line-clamp-3 text-[14px] leading-relaxed text-frost">{resource.summary}</p>
-        <div className="mono mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] uppercase tracking-[0.08em] text-mist">
+        <div className="tabular mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-mist">
           <span>{resource.authors.join(", ") || "No authors"}</span>
-          <span aria-hidden>·</span>
           <span>{formatDate(resource.date)}</span>
-          <span aria-hidden>·</span>
           <span className="inline-flex items-center gap-1">
             {resource.access === "open" ? <Unlock size={11} aria-hidden /> : <Lock size={11} aria-hidden />}
             {resource.access === "open" ? "Open" : "Restricted"}
@@ -47,7 +45,7 @@ export function ResourcePreviewCard({ resource, className }: { resource: Resourc
         {resource.tags.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-1.5">
             {resource.tags.map((t) => (
-              <span key={t} className="rounded-full border border-line px-2.5 py-0.5 text-[12px] text-frost">
+              <span key={t} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-frost">
                 {t}
               </span>
             ))}

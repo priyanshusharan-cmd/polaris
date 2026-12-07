@@ -16,7 +16,7 @@ const typeColor: Record<ResourceType, string> = { report: C.glacier, dataset: C.
 const typeName: Record<ResourceType, string> = { report: "Reports", dataset: "Datasets", publication: "Publications", media: "Media" };
 const regionName: Record<Region | "none", string> = { antarctic: "Antarctic", arctic: "Arctic", himalaya: "Himalaya", "southern-ocean": "Southern Ocean", none: "Multi-region" };
 const regionColor: Record<Region | "none", string> = { antarctic: C.glacier, arctic: C.aurora, himalaya: C.sun, "southern-ocean": C.ember, none: C.mist };
-const tick = { fill: "#6d8798", fontSize: 11, fontFamily: "var(--font-mono-face), ui-monospace, monospace" };
+const tick = { fill: "#6d8798", fontSize: 11, fontFamily: "var(--font-sans-face), system-ui, sans-serif" };
 const MONTHS = ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
 const nf = (n: number) => n.toLocaleString("en-IN");
 
@@ -46,9 +46,10 @@ function Panel({ title, id, children, className }: { title: string; id: string; 
   return (
     <motion.section
       aria-labelledby={id}
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, ease }}
+      initial={{ opacity: 0, y: 32 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.9, ease }}
       className={"min-w-0 rounded-[var(--radius-lg)] border border-line bg-panel/60 p-5 md:p-6 " + (className ?? "")}
     >
       <h2 id={id} className="text-[17px] font-medium text-ice">{title}</h2>
@@ -61,12 +62,12 @@ function Tip({ active, payload, label }: { active?: boolean; payload?: { name: s
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-[var(--radius)] border border-line-strong bg-night/95 px-3 py-2 shadow-xl backdrop-blur">
-      {label && <p className="mono mb-1 text-[11px] text-mist">{label}</p>}
+      {label && <p className="tabular mb-1 text-xs text-mist">{label}</p>}
       {payload.map((p) => (
         <p key={p.name} className="flex items-center gap-2 text-[13px] text-ice">
           <span className="h-2 w-2 rounded-full" style={{ background: p.color ?? p.fill }} aria-hidden />
           {p.name}
-          <span className="mono ml-auto pl-4 text-frost">{nf(p.value)}</span>
+          <span className="tabular ml-auto pl-4 text-frost">{nf(p.value)}</span>
         </p>
       ))}
     </div>
@@ -80,7 +81,7 @@ function Legend({ items }: { items: { label: string; color: string; value?: stri
         <li key={i.label} className="flex items-center gap-2 text-[13px] text-frost">
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: i.color }} aria-hidden />
           {i.label}
-          {i.value && <span className="mono text-mist">{i.value}</span>}
+          {i.value && <span className="tabular text-mist">{i.value}</span>}
         </li>
       ))}
     </ul>
@@ -203,7 +204,7 @@ export function Analytics() {
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="display text-4xl text-ice">{pub.length}</span>
-                <span className="mono text-[10px] uppercase tracking-[0.1em] text-mist">published</span>
+                <span className="tabular text-xs text-mist">published</span>
               </div>
             </div>
             <Legend items={regions.map((r) => ({ label: r.name, color: regionColor[r.key], value: String(r.value) }))} />
@@ -218,9 +219,9 @@ export function Analytics() {
             {top.map((r, i) => (
               <li key={r.id}>
                 <Link href={`/archive/item/?id=${r.id}`} className="group grid min-h-14 grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3">
-                  <span className="mono text-[12px] text-mist">{i + 1}</span>
+                  <span className="tabular text-xs text-mist">{i + 1}</span>
                   <span className="truncate text-[14px] text-ice transition-colors group-hover:text-glacier">{r.title}</span>
-                  <span className="mono text-[12px] text-frost">{nf(r.views)}</span>
+                  <span className="tabular text-xs text-frost">{nf(r.views)}</span>
                   <span />
                   <span className="h-1 overflow-hidden rounded-full bg-white/5">
                     <motion.span
@@ -231,7 +232,7 @@ export function Analytics() {
                       transition={{ duration: 0.9, delay: 0.2 + i * 0.05, ease }}
                     />
                   </span>
-                  <span className="mono text-[10px] uppercase tracking-[0.08em] text-mist">{r.type}</span>
+                  <span className="tabular text-xs text-mist">{r.type}</span>
                 </Link>
               </li>
             ))}
@@ -249,7 +250,7 @@ export function Analytics() {
                 {statuses.map((s) => (
                   <li key={s} className="rounded-[var(--radius)] border border-line bg-deep/60 p-3">
                     <span className="display text-3xl text-ice">{posts.filter((p) => p.status === s).length}</span>
-                    <span className="mono mt-1 flex items-center gap-1.5 text-[11px] uppercase tracking-[0.08em] text-mist"><span className="h-2 w-2 rounded-full" style={{ background: statusColor[s] }} aria-hidden />{s}</span>
+                    <span className="tabular mt-1 flex items-center gap-1.5 text-xs text-mist"><span className="h-2 w-2 rounded-full" style={{ background: statusColor[s] }} aria-hidden />{s}</span>
                   </li>
                 ))}
               </ul>
@@ -263,7 +264,7 @@ export function Analytics() {
                       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/5">
                         <motion.span className="block h-full origin-left rounded-full bg-glacier" style={{ width: `${(n / maxC) * 100}%` }} initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.8, delay: 0.2 + i * 0.05, ease }} />
                       </span>
-                      <span className="mono w-5 text-right text-mist">{n}</span>
+                      <span className="tabular w-5 text-right text-mist">{n}</span>
                     </li>
                   );
                 })}
