@@ -577,7 +577,7 @@ void main(){
   vec3 side = normalize(cross(fwd, up));
   float size = 0.24 + aOff.w * 0.16;
   vec3 l = position;
-  float bend = sin(uTime * (7.0 + aOff.w * 4.0) + aOff.w * 30.0 - l.x * 5.0) * 0.18 * smoothstep(0.25, -0.5, l.x);
+  float bend = sin(uTime * (7.0 + aOff.w * 4.0) + aOff.w * 30.0 + l.x * 5.0) * 0.18 * smoothstep(0.25, -0.5, l.x);
   vec3 w = c + (fwd * l.x + up * l.y + side * bend) * size;
   vW = w; vU = l.y; vSide = l.x;
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
@@ -588,13 +588,13 @@ ${COMMON}
 varying vec3 vW; varying float vSide; varying float vU;
 void main(){
   vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
-  if (dist < 1.6) discard; // never let one fill the lens
+  if (dist < 5.0) discard; // only ever seen at a distance
   float depth = max(-vW.y, 0.0);
   // dark back, a faint silver flank lit from above
   vec3 col = mix(vec3(0.02, 0.06, 0.08), vec3(0.32, 0.55, 0.58), smoothstep(-0.12, 0.1, vU)) * mix(0.45, 1.0, exp(-depth * 0.12));
   col += vec3(0.18, 0.4, 0.42) * smoothstep(0.03, 0.1, vU) * 0.35;
   col = absorb(col, dist * 0.6);
-  col = mix(underFog(-V), col, exp(-dist / (uClarity * 1.1)) * 0.85);
+  col = mix(underFog(-V), col, exp(-dist / (uClarity * 1.1)) * 0.85 * smoothstep(5.0, 8.0, dist));
   gl_FragColor = vec4(col, 1.0);
   ${OUT}
 }
@@ -611,11 +611,11 @@ function makeFish() {
   // a few loose schools of 3-5, and many loners scattered all round the berg at every depth
   for (let k = 0; k < 6; k++) {
     const R = 5.5 + rand() * 8;
-    schools.push({ n: 3 + Math.floor(rand() * 3), swim: [R, -1.4 - rand() * 6.5, (k / 6) * Math.PI * 2 + rand(), (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.3)] });
+    schools.push({ n: 3 + Math.floor(rand() * 3), swim: [R, -1.4 - rand() * 6.5, (k / 6) * Math.PI * 2 + rand(), (rand() < 0.5 ? -1 : 1) * (0.6 + rand() * 0.5)] });
   }
   for (let k = 0; k < 22; k++) {
     const R = 4.5 + rand() * 10;
-    schools.push({ n: 1, swim: [R, -0.8 - rand() * 8.5, (k / 22) * Math.PI * 2 + rand() * 0.5, (rand() < 0.5 ? -1 : 1) * (0.15 + rand() * 0.4)] });
+    schools.push({ n: 1, swim: [R, -0.8 - rand() * 8.5, (k / 22) * Math.PI * 2 + rand() * 0.5, (rand() < 0.5 ? -1 : 1) * (0.55 + rand() * 0.6)] });
   }
   const pos: number[] = [], swim: number[] = [], off: number[] = [];
   for (const sc of schools) {
