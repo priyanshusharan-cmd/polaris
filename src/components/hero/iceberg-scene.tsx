@@ -556,6 +556,85 @@ void main(){
 }
 `;
 
+/* ───────────── fish: a few small schools circling the berg, kept faint by the water ───────────── */
+
+// Each fish is a flat silhouette. Its school's orbit (radius, depth, phase, speed) rides in aSwim,
+// its own offset inside the school in aOff; the shader moves it and bends the tail.
+const fishVert = /* glsl */ `
+${COMMON}
+attribute vec4 aSwim; attribute vec4 aOff;
+varying vec3 vW; varying float vSide; varying float vU;
+void main(){
+  if (uUnder < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float R = aSwim.x + aOff.x, sp = aSwim.w;
+  float a = aSwim.z + aOff.z + uTime * sp / R;
+  float y = aSwim.y + aOff.y + sin(uTime * 0.35 + aOff.w * 20.0) * 0.12;
+  vec3 c = vec3(cos(a) * R, y, sin(a) * R);
+  vec3 fwd = normalize(vec3(-sin(a), 0.0, cos(a)) * sign(sp));
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  vec3 side = normalize(cross(fwd, up));
+  float size = 0.24 + aOff.w * 0.16;
+  vec3 l = position;
+  float bend = sin(uTime * (7.0 + aOff.w * 4.0) + aOff.w * 30.0 - l.x * 5.0) * 0.18 * smoothstep(0.25, -0.5, l.x);
+  vec3 w = c + (fwd * l.x + up * l.y + side * bend) * size;
+  vW = w; vU = l.y; vSide = l.x;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}
+`;
+const fishFrag = /* glsl */ `
+${COMMON}
+varying vec3 vW; varying float vSide; varying float vU;
+void main(){
+  vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
+  if (dist < 1.6) discard; // never let one fill the lens
+  float depth = max(-vW.y, 0.0);
+  // dark back, a faint silver flank lit from above
+  vec3 col = mix(vec3(0.02, 0.06, 0.08), vec3(0.32, 0.55, 0.58), smoothstep(-0.12, 0.1, vU)) * mix(0.45, 1.0, exp(-depth * 0.12));
+  col += vec3(0.18, 0.4, 0.42) * smoothstep(0.03, 0.1, vU) * 0.35;
+  col = absorb(col, dist * 0.6);
+  col = mix(underFog(-V), col, exp(-dist / (uClarity * 1.1)) * 0.85);
+  gl_FragColor = vec4(col, 1.0);
+  ${OUT}
+}
+`;
+
+function makeFish() {
+  // side profile, nose at +x: body, then a forked tail
+  const outline: [number, number][] = [
+    [0.5, 0], [0.32, 0.09], [0.08, 0.12], [-0.2, 0.06], [-0.3, 0.02],
+    [-0.5, 0.13], [-0.42, 0], [-0.5, -0.13], [-0.3, -0.02], [-0.2, -0.05], [0.08, -0.1], [0.32, -0.07],
+  ];
+  const rand = rng(91);
+  const schools: { n: number; swim: [number, number, number, number] }[] = [];
+  for (let k = 0; k < 5; k++) {
+    const R = 6 + rand() * 7;
+    schools.push({ n: 6 + Math.floor(rand() * 6), swim: [R, -1.4 - rand() * 6.5, rand() * Math.PI * 2, (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.25)] });
+  }
+  for (let k = 0; k < 7; k++) {
+    const R = 5 + rand() * 9;
+    schools.push({ n: 1, swim: [R, -1 - rand() * 8, rand() * Math.PI * 2, (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.35)] });
+  }
+  const pos: number[] = [], swim: number[] = [], off: number[] = [];
+  for (const sc of schools) {
+    for (let f = 0; f < sc.n; f++) {
+      const o = sc.n > 1 ? [(rand() - 0.5) * 0.9, (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.12, rand()] : [0, 0, 0, rand()];
+      for (let i = 0; i < outline.length; i++) {
+        const a = outline[i], b = outline[(i + 1) % outline.length];
+        for (const q of [[0.05, 0], a, b]) {
+          pos.push(q[0], q[1], 0);
+          swim.push(...sc.swim);
+          off.push(...o);
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute("aSwim", new THREE.BufferAttribute(new Float32Array(swim), 4));
+  g.setAttribute("aOff", new THREE.BufferAttribute(new Float32Array(off), 4));
+  return g;
+}
+
 /* ───────────── light shafts (screen-aligned, underwater only) ───────────── */
 
 const shaftVert = /* glsl */ `
@@ -678,7 +757,8 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
       ...add,
       depthTest: false,
     });
-    return { sky, water, ice, nodes, links, snow, bubbles, burst, shafts, extra };
+    const fish = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: fishVert, fragmentShader: fishFrag, side: THREE.DoubleSide });
+    return { sky, water, ice, nodes, links, snow, bubbles, burst, fish, shafts, extra };
   }, [U, bergR]);
 
   /* nodes sampled from the submerged surface, linked to their nearest neighbours */
@@ -778,6 +858,7 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
   }, [berg]);
 
   const shaftGeo = useMemo(() => new THREE.PlaneGeometry(2, 2), []);
+  const fishGeo = useMemo(() => makeFish(), []);
   const tmp = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), c: new THREE.Color() }), []);
 
   useEffect(() => {
@@ -867,6 +948,7 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
       <points geometry={particles.snow} material={mats.snow} frustumCulled={false} />
       <points geometry={particles.bubbles} material={mats.bubbles} frustumCulled={false} />
       <points geometry={particles.burst} material={mats.burst} frustumCulled={false} />
+      <mesh geometry={fishGeo} material={mats.fish} frustumCulled={false} />
       <mesh geometry={shaftGeo} material={mats.shafts} renderOrder={10} frustumCulled={false} />
     </>
   );
