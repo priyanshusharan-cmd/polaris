@@ -85,16 +85,16 @@ export function Hero() {
   const f2 = useFade(p, C2, 0.04);
   const f3 = useFade(p, C3, 0.04);
 
-  const depthM = useTransform(p, [0, 0.26, 0.31, 0.48, 0.66, 0.82, 0.91, 1], [12, 2, -4, -24, -40, -18, 3, 14]);
+  const depthM = useTransform(p, [0, 0.14, 0.28, 0.32, 0.49, 0.66, 0.78, 0.89, 1], [12, 7, 0, -4, -20, -36, -22, 0, 12]);
   const depth = useTransform(depthM, (m) => `${m > 0.5 ? "+" : m < -0.5 ? "−" : ""}${Math.abs(Math.round(m))} m`);
   const bar = useTransform(p, [0, 1], ["0%", "100%"]);
   const cue = useTransform(p, [0, 0.05], [1, 0]);
 
   // a band of light sweeps the screen each time the camera crosses the surface
-  const down = useTransform(p, [0.28, 0.33], ["110%", "-110%"]);
-  const downO = useTransform(p, [0.28, 0.29, 0.32, 0.33], [0, 1, 1, 0]);
-  const up = useTransform(p, [0.86, 0.91], ["-110%", "110%"]);
-  const upO = useTransform(p, [0.86, 0.87, 0.9, 0.91], [0, 1, 1, 0]);
+  const down = useTransform(p, [0.26, 0.31], ["110%", "-110%"]);
+  const downO = useTransform(p, [0.26, 0.27, 0.3, 0.31], [0, 1, 1, 0]);
+  const up = useTransform(p, [0.865, 0.915], ["-110%", "110%"]);
+  const upO = useTransform(p, [0.865, 0.875, 0.905, 0.915], [0, 1, 1, 0]);
 
   return (
     <section ref={ref} aria-label="Introduction" className="relative h-[460vh]">

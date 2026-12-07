@@ -520,16 +520,18 @@ void main(){
 /* ───────────── camera path ───────────── */
 
 type Key = { p: number; pos: [number, number, number]; look: [number, number, number] };
+// Distance to the berg only ever shrinks on the way down (+12 m to -36 m),
+// then grows while the camera rises, so the path reads as one approach and one retreat.
 const KEYS: Key[] = [
-  { p: 0.0, pos: [0.0, 2.4, 14.5], look: [0, 0.9, 0] },
-  { p: 0.15, pos: [1.0, 1.3, 10.2], look: [0, 0.6, 0] },
-  { p: 0.26, pos: [1.6, 0.35, 7.6], look: [0, -0.1, 0] },
-  { p: 0.31, pos: [1.5, -0.6, 7.3], look: [0, -1.4, 0] },
-  { p: 0.48, pos: [-2.6, -3.6, 12.8], look: [0, -3.2, 0] },
-  { p: 0.66, pos: [-1.0, -6.2, 10.0], look: [0, -4.4, 0] },
-  { p: 0.82, pos: [1.6, -2.8, 10.4], look: [0, -0.6, 0] },
-  { p: 0.91, pos: [1.0, 0.7, 13.0], look: [0, 1.4, 0] },
-  { p: 1.0, pos: [-0.4, 2.9, 18.5], look: [0, 2.6, 0] },
+  { p: 0.0, pos: [0.0, 2.4, 14.5], look: [0, 0.9, 0] }, // +12 m
+  { p: 0.14, pos: [0.8, 1.5, 12.0], look: [0, 0.6, 0] },
+  { p: 0.28, pos: [1.2, 0.1, 9.8], look: [0, -0.1, 0] }, // 0 m
+  { p: 0.32, pos: [1.2, -0.7, 9.4], look: [0, -1.2, 0] },
+  { p: 0.49, pos: [-0.4, -3.4, 8.2], look: [0, -2.8, 0] },
+  { p: 0.66, pos: [-1.4, -5.8, 7.0], look: [0, -4.2, 0] }, // -36 m, closest
+  { p: 0.78, pos: [-1.0, -3.6, 9.6], look: [0, -2.4, 0] },
+  { p: 0.89, pos: [-0.6, 0.15, 13.6], look: [0, 0.6, 0] }, // back through the surface
+  { p: 1.0, pos: [-0.4, 2.9, 18.5], look: [0, 2.6, 0] }, // +12 m, wide
 ];
 const INTRO_POS = new THREE.Vector3(0, 7, 27);
 const INTRO_LOOK = new THREE.Vector3(0, 2.2, 0);
