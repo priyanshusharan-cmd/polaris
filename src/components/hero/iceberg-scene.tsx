@@ -566,9 +566,11 @@ attribute vec4 aSwim; attribute vec4 aOff;
 varying vec3 vW; varying float vSide; varying float vU;
 void main(){
   if (uUnder < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float R = aSwim.x + aOff.x, sp = aSwim.w;
-  float a = aSwim.z + aOff.z + uTime * sp / R;
-  float y = aSwim.y + aOff.y + sin(uTime * 0.35 + aOff.w * 20.0) * 0.12;
+  // orbits wander in and out and up and down, so fish turn up in different places over time
+  float wob = aSwim.z * 3.7;
+  float R = aSwim.x + aOff.x + sin(uTime * 0.045 + wob) * 2.2, sp = aSwim.w;
+  float a = aSwim.z + aOff.z + uTime * sp / max(R, 3.5);
+  float y = aSwim.y + aOff.y + sin(uTime * 0.06 + wob * 1.3) * 1.1 + sin(uTime * 0.35 + aOff.w * 20.0) * 0.12;
   vec3 c = vec3(cos(a) * R, y, sin(a) * R);
   vec3 fwd = normalize(vec3(-sin(a), 0.0, cos(a)) * sign(sp));
   vec3 up = vec3(0.0, 1.0, 0.0);
@@ -606,18 +608,19 @@ function makeFish() {
   ];
   const rand = rng(91);
   const schools: { n: number; swim: [number, number, number, number] }[] = [];
-  for (let k = 0; k < 5; k++) {
-    const R = 6 + rand() * 7;
-    schools.push({ n: 6 + Math.floor(rand() * 6), swim: [R, -1.4 - rand() * 6.5, rand() * Math.PI * 2, (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.25)] });
+  // a few loose schools of 3-5, and many loners scattered all round the berg at every depth
+  for (let k = 0; k < 6; k++) {
+    const R = 5.5 + rand() * 8;
+    schools.push({ n: 3 + Math.floor(rand() * 3), swim: [R, -1.4 - rand() * 6.5, (k / 6) * Math.PI * 2 + rand(), (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.3)] });
   }
-  for (let k = 0; k < 7; k++) {
-    const R = 5 + rand() * 9;
-    schools.push({ n: 1, swim: [R, -1 - rand() * 8, rand() * Math.PI * 2, (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.35)] });
+  for (let k = 0; k < 22; k++) {
+    const R = 4.5 + rand() * 10;
+    schools.push({ n: 1, swim: [R, -0.8 - rand() * 8.5, (k / 22) * Math.PI * 2 + rand() * 0.5, (rand() < 0.5 ? -1 : 1) * (0.15 + rand() * 0.4)] });
   }
   const pos: number[] = [], swim: number[] = [], off: number[] = [];
   for (const sc of schools) {
     for (let f = 0; f < sc.n; f++) {
-      const o = sc.n > 1 ? [(rand() - 0.5) * 0.9, (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.12, rand()] : [0, 0, 0, rand()];
+      const o = sc.n > 1 ? [(rand() - 0.5) * 1.8, (rand() - 0.5) * 1.2, (rand() - 0.5) * 0.35, rand()] : [0, 0, 0, rand()];
       for (let i = 0; i < outline.length; i++) {
         const a = outline[i], b = outline[(i + 1) % outline.length];
         for (const q of [[0.05, 0], a, b]) {
