@@ -1,6 +1,6 @@
 /**
  * Stand-in photographs from Wikimedia Commons (CC0 / CC BY / CC BY-SA / public domain).
- * Credits live in public/img/credits.json and are listed on /about#credits.
+ * Credits live in public/img/credits.json.
  * Each base has -500.jpg and -960.jpg variants; the bare name is ~1280px.
  */
 

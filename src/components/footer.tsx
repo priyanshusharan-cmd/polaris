@@ -5,7 +5,6 @@ const links = [
   { href: "/expeditions/", label: "Expeditions" },
   { href: "/archive/", label: "Archive" },
   { href: "/gallery/", label: "Gallery" },
-  { href: "/about/", label: "About" },
   { href: "/studio/", label: "Workspace" },
 ];
 
@@ -35,12 +34,7 @@ export function Footer() {
       </div>
       <div className="wrap flex flex-col gap-2 border-t border-line py-6 text-xs text-mist md:flex-row md:justify-between">
         <p>OOM mini project, B.M.S. College of Engineering, Dept. of CSE, 2026</p>
-        <p>
-          Photographs: Wikimedia Commons contributors and NASA, under CC0, CC BY, CC BY-SA and public domain.{" "}
-          <Link href="/about/#credits" className="underline decoration-line-strong underline-offset-4 hover:text-ice">
-            Full credits
-          </Link>
-        </p>
+        <p>Photographs: Wikimedia Commons contributors and NASA, under CC0, CC BY, CC BY-SA and public domain.</p>
       </div>
     </footer>
   );

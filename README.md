@@ -50,4 +50,4 @@ Pratyush Ojha · Preet S Malpani · Prerit Jain · Priyanshu Sharan
 
 ## Credits
 
-Photographs are stand-ins from Wikimedia Commons contributors and NASA, used under CC0, CC BY, CC BY-SA and public domain terms. See `/about#credits` in the app. They are not NCPOR's own photographs.
+Photographs are stand-ins from Wikimedia Commons contributors and NASA, used under CC0, CC BY, CC BY-SA and public domain terms. They are not NCPOR's own photographs.

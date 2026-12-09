@@ -19,12 +19,11 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-/* Public site: four places to go. Everything that changes data lives in the workspace. */
+/* Public site: three places to go. Everything that changes data lives in the workspace. */
 const links = [
   { href: "/expeditions/", label: "Expeditions" },
   { href: "/archive/", label: "Archive" },
   { href: "/gallery/", label: "Gallery" },
-  { href: "/about/", label: "About" },
 ];
 
 export const workspaceLinks = [
