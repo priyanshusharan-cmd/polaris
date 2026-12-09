@@ -82,14 +82,16 @@ function makeIceberg(seed = 0) {
     const aboveY = py * (0.9 + peaks * 1.05) + Math.max(0, py) * fbm(px * 4 + s, py * 4, pz * 4) * 0.22;
     const aboveS = 0.74 - 0.14 * Math.max(0, v.y);
     // ridged noise gives sharp spurs and keels instead of rounded cheeks
-    const sp = 1 - Math.abs(noise3(px * 2.4 + 11 + s, py * 1.3, pz * 2.4 + 4) * 2 - 1);
-    const sp2 = 1 - Math.abs(noise3(px * 5.1 - 3, py * 2.7 + s, pz * 5.1 + 9) * 2 - 1);
+    const sp = 1 - Math.abs(noise3(px * 2.2 + 11 + s, py * 1.1, pz * 2.2 + 4) * 2 - 1);
+    const sp2 = 1 - Math.abs(noise3(px * 4.6 - 3, py * 2.4 + s, pz * 4.6 + 9) * 2 - 1);
     const t = Math.max(0, -v.y);
-    const belowY = py * (3.1 + sp * 0.7) - Math.pow(sp, 4) * t * 0.9;
-    const belowS = (1.3 - 0.62 * Math.pow(t, 1.4)) * (0.8 + sp * 0.32 + sp2 * 0.12);
+    const belowY = py * (3.05 + sp * 0.65) - Math.pow(sp, 3.8) * t * 0.8;
+    // broad, heavy underwater hull that flares out below the waterline and holds its mass deep down
+    const belly = 1.32 + 0.48 * Math.sin(Math.min(1, t * 1.12) * Math.PI * 0.88) - 0.18 * Math.pow(t, 3.2);
+    const belowS = belly * (0.82 + sp * 0.34 + sp2 * 0.14);
     const y = belowY + (aboveY - belowY) * a;
     const sc = belowS + (aboveS - belowS) * a;
-    pos.setXYZ(i, px * sc + 0.08 * a, y, pz * sc * 0.92);
+    pos.setXYZ(i, px * sc + 0.08 * a, y, pz * sc * (0.98 - 0.06 * a));
   }
   g.computeVertexNormals();
   g.computeBoundingSphere();
@@ -674,10 +676,10 @@ const KEYS: Key[] = [
   { p: 0.0, pos: [0.0, 2.4, 14.5], look: [0, 0.9, 0] }, // +12 m
   { p: 0.14, pos: [0.8, 1.5, 12.0], look: [0, 0.6, 0] },
   { p: 0.28, pos: [1.2, 0.1, 9.8], look: [0, -0.1, 0] }, // 0 m
-  { p: 0.32, pos: [1.2, -0.7, 9.4], look: [0, -1.2, 0] },
-  { p: 0.49, pos: [-0.4, -3.4, 8.2], look: [0, -2.8, 0] },
-  { p: 0.66, pos: [-1.4, -5.8, 7.0], look: [0, -4.2, 0] }, // -36 m, closest
-  { p: 0.78, pos: [-1.0, -3.6, 9.6], look: [0, -2.4, 0] },
+  { p: 0.32, pos: [1.2, -0.7, 9.6], look: [0, -1.2, 0] },
+  { p: 0.49, pos: [-0.4, -3.4, 8.8], look: [0, -2.8, 0] },
+  { p: 0.66, pos: [-1.4, -5.8, 7.8], look: [0, -4.2, 0] }, // -36 m, closest
+  { p: 0.78, pos: [-1.0, -3.6, 10.0], look: [0, -2.4, 0] },
   { p: 0.89, pos: [-0.6, 0.15, 13.6], look: [0, 0.6, 0] }, // back through the surface
   { p: 1.0, pos: [-0.4, 2.9, 18.5], look: [0, 2.6, 0] }, // +12 m, wide
 ];
@@ -772,7 +774,7 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
     const m = new THREE.Matrix4().compose(BERG_POS, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, 0)), BERG_SCALE_V);
     const pts: THREE.Vector3[] = [];
     const v = new THREE.Vector3(), n = new THREE.Vector3();
-    for (let i = 0; i < p.count && pts.length < 170; i++) {
+    for (let i = 0; i < p.count && pts.length < 220; i++) {
       const j = Math.floor(rand() * p.count);
       v.fromBufferAttribute(p, j);
       if (v.y > -0.6) continue;
@@ -798,7 +800,7 @@ function Scene({ progress, still, intro }: { progress: MotionValue<number>; stil
         .slice(0, 2);
       for (const { j, d } of near) {
         const key = i < j ? `${i}-${j}` : `${j}-${i}`;
-        if (seen.has(key) || d > 1.6) continue;
+        if (seen.has(key) || d > 1.85) continue;
         seen.add(key);
         const b = pts[j];
         seg.push(a.x, a.y, a.z, b.x, b.y, b.z);
