@@ -1,156 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { motion, useReducedMotion } from "motion/react";
 import { photo, photos, srcSet } from "@/data/photos";
 import { stations } from "@/data/stations";
-import { ClipReveal, Reveal, SplitReveal } from "@/components/fx";
+import { StationArt } from "./station-art";
 
-const stationPhoto: Record<string, { base: string; alt: string }> = {
-  maitri: { base: photos.fieldCamp, alt: "Field camp tents on the ice near an Antarctic station" },
-  bharati: { base: photos.shipDeck, alt: "Ship deck in polar waters on the way to the Larsemann Hills" },
-  himadri: { base: photos.svalbardGlacier, alt: "A glacier meeting the fjord at Svalbard" },
-  himansh: { base: photos.glacierAerial, alt: "Aerial view of a Himalayan glacier" },
-  "dakshin-gangotri": { base: photos.icebergGrey, alt: "Grey iceberg off the Antarctic coast" },
+const more: Record<string, { hindi: string; base: string; where: string }> = {
+  maitri: { hindi: "मैत्री", base: photos.fieldCamp, where: "Antarctica" },
+  bharati: { hindi: "भारती", base: photos.shipDeck, where: "Antarctica" },
+  "dakshin-gangotri": { hindi: "दक्षिण गंगोत्री", base: photos.icebergGrey, where: "Antarctica" },
+  himadri: { hindi: "हिमाद्री", base: photos.svalbardGlacier, where: "The Arctic" },
+  himansh: { hindi: "हिमांश", base: photos.glacierAerial, where: "The Himalaya" },
 };
-
-const order = ["maitri", "bharati", "himadri", "himansh", "dakshin-gangotri"];
-const list = order.flatMap((id) => stations.find((s) => s.id === id) ?? []);
-const ease = [0.22, 1, 0.36, 1] as const;
+const order = ["maitri", "bharati", "dakshin-gangotri", "himadri", "himansh"];
+const list = order.map((id) => ({ ...stations.find((s) => s.id === id)!, ...more[id] }));
 
 export function Stations() {
-  const [active, setActive] = useState(list[0].id);
-  const [prev, setPrev] = useState<string | null>(null);
-  const reduced = useReducedMotion();
-
-  const choose = (id: string) => {
-    if (id === active) return;
-    setPrev(active);
-    setActive(id);
-  };
-
+  const [active, setActive] = useState("bharati");
+  const s = list.find((x) => x.id === active)!;
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // on narrow screens the row scrolls sideways: keep the chosen station in the clear, left of the line
+    const el = row.current, tab = document.getElementById(`tab-${active}`);
+    if (el && tab && el.scrollWidth > el.clientWidth) el.scrollTo({ left: tab.offsetLeft - 24, behavior: "smooth" });
+  }, [active]);
   return (
-    <section aria-labelledby="home-stations" className="bg-deep py-24 md:py-28">
-      <div className="wrap">
-        <h2 id="home-stations" className="display text-[clamp(34px,4.6vw,68px)]">
-          <SplitReveal inView segments="Stations" />
-        </h2>
-        <Reveal delay={0.15}>
-          <p className="mt-4 max-w-[52ch] text-frost">
-            Four working stations at the poles and in the Himalaya, and the first one, now closed.
+    <section id="surface" aria-labelledby="surface-title">
+      <div data-paint="low-sky" className="on-light relative flex min-h-[112svh] flex-col justify-between overflow-visible pt-[16svh]">
+        <div className="wrap">
+          <h2 id="surface-title" className="display max-w-[75%] text-[clamp(44px,6.400vw,108px)] lg:max-w-[56%]">Where the line touches ground</h2>
+          <p className="mt-5 max-w-[70%] text-[clamp(17px,1.300vw,20px)] text-ink-2 sm:max-w-[44ch]">
+            Four working stations, and a fifth that the snow has taken. Pick one.
           </p>
-        </Reveal>
+        </div>
+        <div ref={row} role="tablist" aria-label="Stations" className="stations relative z-10">
+          {list.map((x) => (
+            <button
+              key={x.id}
+              role="tab"
+              id={`tab-${x.id}`}
+              aria-selected={active === x.id}
+              aria-controls="station"
+              tabIndex={active === x.id ? 0 : -1}
+              onClick={() => setActive(x.id)}
+              onKeyDown={(e) => {
+                const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                if (!d) return;
+                const n = order[(order.indexOf(active) + d + order.length) % order.length];
+                setActive(n);
+                document.getElementById(`tab-${n}`)?.focus();
+              }}
+              className={clsx("station group", active === x.id && "is-on")}
+            >
+              <span className="station-name label">{x.name}</span>
+              <svg viewBox="0 0 240 152" className="overflow-visible" aria-hidden><StationArt id={x.id} on={active === x.id} /></svg>
+            </button>
+          ))}
+        </div>
+      </div>
 
-        <div className="mt-10 grid gap-8 md:grid-cols-[1.15fr_1fr] md:gap-14">
-          <ClipReveal className="rounded-[var(--radius-lg)] md:min-h-[520px]">
-          <div className="relative aspect-[4/3] h-full overflow-hidden rounded-[var(--radius-lg)] border border-line bg-panel md:aspect-auto md:min-h-[520px]">
-            {list.map((s) => {
-              const p = stationPhoto[s.id];
-              const on = s.id === active;
-              const shown = on || s.id === prev;
-              return (
-                <motion.img
-                  key={s.id}
-                  src={photo(p.base, 960)}
-                  srcSet={srcSet(p.base)}
-                  sizes="(max-width: 768px) 100vw, 55vw"
-                  alt={p.alt}
-                  aria-hidden={!on}
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover"
-                  style={{ zIndex: on ? 2 : shown ? 1 : 0 }}
-                  initial={false}
-                  animate={
-                    reduced
-                      ? { opacity: on ? 1 : 0 }
-                      : {
-                          clipPath: shown ? "inset(0% 0% 0% 0%)" : "inset(0% 0% 0% 100%)",
-                          scale: shown ? 1 : 1.12,
-                        }
-                  }
-                  transition={shown ? { duration: reduced ? 0.3 : 0.9, ease } : { duration: 0 }}
-                />
-              );
-            })}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 z-[3] bg-[linear-gradient(0deg,rgba(5,13,22,0.35),transparent_40%)]"
-            />
+      <div data-edge="surface" data-paint="ice" className="on-light">
+        <div id="station" role="tabpanel" aria-labelledby={`tab-${active}`} className="wrap pb-[8svh] pt-[clamp(88px,15svh,170px)]">
+          <div key={active} className="grid max-w-[76%] gap-8 lg:max-w-[57%] lg:grid-cols-[1fr_1.150fr] lg:gap-12">
+            <div className="overflow-hidden rounded-[var(--radius-sm)]" style={{ animation: "unroll .8s var(--ease-out) both" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo(s.base, 960)} srcSet={srcSet(s.base)} sizes="(max-width: 1023px) 74vw, 27vw" alt="" className="aspect-[4/3] h-full w-full object-cover" />
+            </div>
+            <div className="rise">
+              <h3 className="display text-[clamp(38px,4.200vw,66px)]">
+                {s.name} <span lang="hi" className="deva whitespace-nowrap text-[0.72em] font-medium text-ink-3">{s.hindi}</span>
+              </h3>
+              <p className="mt-3 text-ink-2">
+                {s.location}. {s.status === "active" ? `Working since ${s.established}.` : `Opened in ${s.established}, now closed.`}
+              </p>
+              <p className="mt-4 max-w-[48ch] text-[18px]">{s.summary}</p>
+            </div>
           </div>
-          </ClipReveal>
-
-          <ul className="flex flex-col">
-            {list.map((s, i) => {
-              const on = s.id === active;
-              return (
-                <li key={s.id} className="relative">
-                  <DrawRule delay={i * 0.12} reduced={!!reduced} />
-                  {i === list.length - 1 && <DrawRule delay={(i + 1) * 0.12} reduced={!!reduced} bottom />}
-                  {on && (
-                    <motion.span
-                      layoutId="station-rail"
-                      aria-hidden
-                      className="absolute inset-y-0 left-0 w-0.5 bg-glacier"
-                      transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    aria-current={on}
-                    onMouseEnter={() => choose(s.id)}
-                    onFocus={() => choose(s.id)}
-                    onClick={() => choose(s.id)}
-                    className="flex min-h-11 w-full items-baseline justify-between gap-4 py-5 text-left"
-                  >
-                    <span className="min-w-0">
-                      <span
-                        className={clsx(
-                          "display block text-[clamp(28px,3.4vw,46px)] transition-[color,transform] duration-300 ease-[var(--ease-out)]",
-                          on ? "translate-x-4 text-ice" : "text-mist",
-                        )}
-                      >
-                        {s.name}
-                      </span>
-                      <span
-                        className={clsx(
-                          "mt-1 block text-sm text-frost transition-transform duration-300 ease-[var(--ease-out)]",
-                          on && "translate-x-4",
-                        )}
-                      >
-                        {s.location}
-                        {s.status === "decommissioned" && (
-                          <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs text-mist">
-                            Decommissioned
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    <span className={clsx("tabular shrink-0 text-sm transition-colors duration-300", on ? "text-glacier" : "text-mist")}>
-                      Est. {s.established}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
         </div>
       </div>
     </section>
-  );
-}
-
-/** Hairline that draws left to right when it scrolls into view */
-function DrawRule({ delay, reduced, bottom }: { delay: number; reduced: boolean; bottom?: boolean }) {
-  return (
-    <motion.span
-      aria-hidden
-      className={clsx("pointer-events-none absolute inset-x-0 h-px origin-left bg-line-strong", bottom ? "bottom-0" : "top-0")}
-      initial={reduced ? false : { scaleX: 0 }}
-      whileInView={{ scaleX: 1 }}
-      viewport={{ once: true, amount: 1 }}
-      transition={{ duration: 1.1, delay, ease }}
-    />
   );
 }

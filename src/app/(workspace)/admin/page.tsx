@@ -2,19 +2,16 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui";
 import { RoleGate } from "@/components/workflow/gate";
 import { ReviewBoard } from "@/components/workflow/review-board";
+import { WorkspaceBar } from "@/components/workspace-bar";
 
-export const metadata: Metadata = { title: "Review queue" };
+export const metadata: Metadata = { title: "Review" };
 
 export default function AdminPage() {
   return (
     <>
-      <PageHeader
-        title="Review queue"
-        lede="Every submission moves through the same lifecycle. Open a card to read it, decide, and leave a note."
-      />
-      <RoleGate need="admin">
-        <ReviewBoard />
-      </RoleGate>
+      <PageHeader compact title="Review" lede="Read what has come in, then publish it or say what to change." />
+      <WorkspaceBar />
+      <RoleGate need="admin"><ReviewBoard /></RoleGate>
     </>
   );
 }

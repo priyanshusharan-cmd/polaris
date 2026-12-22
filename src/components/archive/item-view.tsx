@@ -1,259 +1,201 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Copy, Download, Eye, Lock, LockOpen, Megaphone } from "lucide-react";
-import { Button, Enter, formatDate, formatNumber, Photo, TypeBadge } from "@/components/ui";
-import { usePolaris } from "@/lib/store";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Button, formatDate, Kind, kindOf, Loading, PageHeader, Photo } from "@/components/ui";
+import { Strip } from "@/components/strip";
+import { MoveLink } from "@/components/transition";
 import { expeditionById } from "@/data/expeditions";
+import { photo } from "@/data/photos";
+import { api, ApiError, LIVE } from "@/lib/api";
+import { BASE } from "@/lib/base";
+import { formatHeight, layerOf } from "@/lib/strata";
+import { usePolaris } from "@/lib/store";
 import type { Resource } from "@/lib/types";
-import { Card } from "@/components/ui";
-import { coverOf, ease, formatDuration, regionLabel } from "./shared";
+import { activityNames, coverOf, formatDuration, formatSpan } from "./shared";
 import { RequestDialog } from "./request-dialog";
-import { useToast } from "./toast";
 
-function metaRows(r: Resource): [string, string][] {
+const size = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
+
+function facts(r: Resource): [string, string][] {
   switch (r.type) {
     case "dataset":
-      return [
-        ["Variables", r.variables.join(", ")],
-        ["Spatial coverage", r.coverage],
-        ["Temporal coverage", r.temporal],
-        ["Format", r.format],
-        ["Size", `${r.sizeMb} MB`],
-      ];
+      return [["Measures", r.variables.join(", ")], ["Where", r.coverage], ["When", r.temporal], ["File", `${r.format}, ${size(r.sizeMb)}`]];
     case "report":
-      return [
-        ["Pages", String(r.pages)],
-        ["Format", r.format],
-        ["Size", `${r.sizeMb} MB`],
-      ];
+      return [["Length", `${r.pages} pages`], ["File", `${r.format}, ${size(r.sizeMb)}`]];
     case "publication":
-      return [
-        ["Journal", r.journal],
-        ["Volume", r.volume ?? "Not assigned"],
-      ];
+      return [["Journal", [r.journal, r.volume].filter(Boolean).join(" ")]];
     case "media":
-      return [
-        ["Kind", r.kind === "video" ? "Video" : "Photograph"],
-        ...(r.kind === "video" && r.durationSec ? ([["Duration", formatDuration(r.durationSec)]] as [string, string][]) : []),
-        ["Credit", r.credit],
-      ];
+      return [...(r.kind === "video" && r.durationSec ? ([["Length", formatDuration(r.durationSec)]] as [string, string][]) : []), ["Credit", r.credit]];
+    case "activity":
+      return [["Kind", activityNames[r.kind]], ["When", formatSpan(r.date, r.endDate)], ["Where", r.place], ...(r.audience ? ([["Came", `${r.audience.toLocaleString("en-IN")} people`]] as [string, string][]) : [])];
   }
-}
-
-function downloadLabel(r: Resource) {
-  if (r.type === "dataset" || r.type === "report") return `Download ${r.format}`;
-  if (r.type === "publication") return "Download PDF";
-  return r.kind === "video" ? "Download film" : "Download photograph";
 }
 
 export function ItemView() {
   const id = useSearchParams().get("id");
-  const { resources, ready } = usePolaris();
-  const resource = useMemo(() => resources.find((r) => r.id === id), [resources, id]);
+  const { resources, ready, problem } = usePolaris();
+  const r = useMemo(() => resources.find((x) => x.id === id), [resources, id]);
+  useEffect(() => {
+    if (r) document.title = `${r.title} · Polaris`;
+  }, [r]);
 
-  if (!ready) return <div className="min-h-screen pt-44"><div className="wrap"><div className="h-[420px] animate-pulse rounded-[var(--radius-lg)] bg-panel/50" /></div></div>;
-  if (!resource || resource.status !== "published") return <NotFound unpublished={!!resource} />;
-  return <Detail r={resource} all={resources} />;
+  if (!ready) return <><PageHeader compact title="Record" /><Loading className="h-[60svh]" /></>;
+  if (!r || r.status !== "published")
+    return (
+      <PageHeader
+        title={problem ? "Out of reach" : r ? "Not published yet" : "No such record"}
+        lede={problem ?? (r ? "This record is still in review. It appears here when an admin publishes it." : "The link may be old, or the record may have been withdrawn.")}
+      >
+        <Button href="/archive/">Search the archive</Button>
+      </PageHeader>
+    );
+  return <Record key={r.id} r={r} all={resources} />;
 }
 
-function NotFound({ unpublished }: { unpublished: boolean }) {
-  return (
-    <section className="wrap grid min-h-[70vh] place-items-center pt-36 pb-24 text-center">
-      <Enter>
-        <h1 className="display mt-5 text-[clamp(34px,4.6vw,68px)]">{unpublished ? "Not published yet" : "We could not find that record"}</h1>
-        <p className="mx-auto mt-5 max-w-[48ch] text-frost">
-          {unpublished
-            ? "This resource is still moving through review. It appears here once an administrator publishes it."
-            : "The link may be old, or the resource may have been withdrawn. Browse the archive to find what you need."}
-        </p>
-        <div className="mt-8 flex justify-center">
-          <Button href="/archive/">
-            <ArrowLeft size={16} aria-hidden /> Back to the archive
-          </Button>
-        </div>
-      </Enter>
-    </section>
-  );
-}
+const refKey = (id: string) => `polaris:request:${id}`;
 
-function Detail({ r, all }: { r: Resource; all: Resource[] }) {
-  const reduce = useReducedMotion();
-  const { push, region } = useToast();
-  const [requesting, setRequesting] = useState(false);
+function Record({ r, all }: { r: Resource; all: Resource[] }) {
+  const { requests } = usePolaris();
+  const [asking, setAsking] = useState(false);
+  const [say, setSay] = useState("");
+  const [decision, setDecision] = useState<"none" | "pending" | "approved" | "denied">("none");
+  const [ref, setRef] = useState<string | null>(null);
   const exp = r.expeditionId ? expeditionById(r.expeditionId) : undefined;
-  const restricted = r.access === "restricted";
+  const shut = r.access === "restricted" && decision !== "approved";
 
-  const related = useMemo(() => {
-    return all
-      .filter((x) => x.id !== r.id && x.status === "published")
-      .map((x) => ({
-        x,
-        score: (x.expeditionId && x.expeditionId === r.expeditionId ? 3 : 0) + x.tags.filter((t) => r.tags.includes(t)).length,
-      }))
-      .filter((s) => s.score > 0)
-      .sort((a, b) => b.score - a.score || b.x.views - a.x.views)
-      .slice(0, 3)
-      .map((s) => s.x);
-  }, [all, r]);
-
-  const copy = async () => {
+  useEffect(() => {
+    if (r.access !== "restricted") return;
+    if (!LIVE) return setDecision(requests.find((q) => q.resourceId === r.id)?.decision ?? "none");
+    let saved: string | null = null;
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      push("Link copied to the clipboard");
-    } catch {
-      push("Copy failed. Select the address bar instead");
-    }
-  };
+      saved = localStorage.getItem(refKey(r.id));
+    } catch { /* storage unavailable */ }
+    const key = ref ?? saved;
+    if (!key) return;
+    setRef(key);
+    api<{ decision: "pending" | "approved" | "denied" }>("GET", "/requests/status", undefined, { "x-request-ref": key }).then((x) => setDecision(x.decision), () => {});
+  }, [r, ref, requests]);
 
-  const rows = metaRows(r);
+  const related = useMemo(
+    () =>
+      all
+        .filter((x) => x.id !== r.id && x.status === "published")
+        .map((x) => ({ x, n: (x.expeditionId && x.expeditionId === r.expeditionId ? 3 : 0) + (x.stratum === r.stratum ? 1 : 0) + 2 * x.tags.filter((t) => r.tags.includes(t)).length }))
+        .filter((s) => s.n > 1)
+        .sort((a, b) => b.n - a.n || b.x.views - a.x.views)
+        .slice(0, 3)
+        .map((s) => s.x),
+    [all, r],
+  );
+
+  const download = async () => {
+    if (r.type === "media" && r.src) return Object.assign(document.createElement("a"), { href: BASE + r.src, download: "polaris-film.mp4" }).click();
+    if (!LIVE) return setSay("This demo keeps no files. In the full version, the file downloads here.");
+    setSay("");
+    const res = await fetch(`${BASE}/api/resources/${encodeURIComponent(r.id)}/file`, { headers: ref ? { "x-request-ref": ref } : {} }).catch(() => null);
+    if (!res?.ok) return setSay((await res?.json().catch(() => null))?.error ?? new ApiError("The download did not start. Try again.", 0).message);
+    const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "polaris-file");
+    const url = URL.createObjectURL(await res.blob());
+    Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  const copy = () => navigator.clipboard.writeText(location.href).then(() => setSay("Link copied."), () => setSay("The link could not be copied. Copy it from the address bar."));
 
   return (
-    <article className="pt-28 pb-28 md:pt-36">
-      {region}
-      <div className="wrap">
-        <Enter>
-          <Link href="/archive/" className="group inline-flex min-h-11 items-center gap-2 text-sm text-frost transition-colors hover:text-ice">
-            <ArrowLeft size={16} aria-hidden className="transition-transform duration-200 group-hover:-translate-x-0.5" />
-            All resources
-          </Link>
-        </Enter>
-
-        <motion.div
-          initial={{ opacity: 0, clipPath: "inset(0 0 12% 0 round 22px)" }}
-          animate={{ opacity: 1, clipPath: "inset(0 0 0% 0 round 22px)" }}
-          transition={{ duration: reduce ? 0.2 : 0.9, ease }}
-          className="group relative mt-3 overflow-hidden rounded-[var(--radius-lg)] border border-line"
-        >
-          <Photo base={coverOf(r)} alt={`Cover image for ${r.title}`} className="aspect-[16/10] w-full md:aspect-[21/9]" sizes="(max-width: 1320px) 100vw, 1320px" eager />
-          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-night/60 via-transparent to-transparent" />
-          <div className="absolute left-4 top-4 md:left-6 md:top-6">
-            <TypeBadge type={r.type} restricted={restricted} />
-          </div>
-        </motion.div>
-
-        <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div>
-            <Enter delay={0.1}>
-              <h1 className="display text-[clamp(34px,4.6vw,68px)]">{r.title}</h1>
-            </Enter>
-            <Enter delay={0.18}>
-              <p className="mt-6 text-lg text-ice">{r.authors.join(", ")}</p>
-              <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-frost">
-                <li>{formatDate(r.date)}</li>
-                {exp && (
-                  <li>
-                    <Link href="/expeditions/" className="underline decoration-line-strong underline-offset-4 transition-colors hover:text-ice hover:decoration-glacier">
-                      {exp.name}, {regionLabel[exp.region]}
-                    </Link>
-                  </li>
-                )}
-                <li className={`inline-flex items-center gap-1.5 ${restricted ? "text-sun" : "text-aurora"}`}>
-                  {restricted ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
-                  {restricted ? "Restricted access" : "Open access"}
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <Eye size={14} aria-hidden /> {formatNumber(r.views)} views, {formatNumber(r.downloads)} downloads
-                </li>
-              </ul>
-            </Enter>
-            <Enter delay={0.26}>
-              <p className="mt-8 max-w-[62ch] text-[17px] leading-relaxed text-frost">{r.summary}</p>
-              <ul className="mt-6 flex flex-wrap gap-2">
-                {r.tags.map((t) => (
-                  <li key={t}>
-                    <Link
-                      href={`/archive/?q=${encodeURIComponent(t)}`}
-                      className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-[13px] text-frost transition-[border-color,color] hover:border-line-strong hover:text-ice"
-                    >
-                      {t}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Enter>
-          </div>
-
-          <aside className="lg:sticky lg:top-24 lg:self-start" aria-label="Details and actions">
-            <Enter delay={0.3}>
-              <div className="rounded-[var(--radius-lg)] border border-line bg-panel/70 p-6 backdrop-blur-sm">
-                <h2 className="eyebrow">Details</h2>
-                <dl className="mt-4">
-                  {rows.map(([k, v], i) => (
-                    <motion.div
-                      key={k}
-                      initial={{ opacity: 0, y: reduce ? 0 : 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ type: "spring", duration: 0.5, bounce: 0.1, delay: reduce ? 0 : 0.45 + i * 0.06 }}
-                      className="flex flex-col gap-1 border-t border-line py-3 sm:flex-row sm:justify-between sm:gap-6"
-                    >
-                      <dt className="text-sm text-mist">{k}</dt>
-                      <dd className="text-sm text-ice sm:max-w-[60%] sm:text-right">{v}</dd>
-                    </motion.div>
-                  ))}
-                </dl>
-                <div className="mt-5 flex flex-col gap-3">
-                  {restricted ? (
-                    <Button onClick={() => setRequesting(true)} className="w-full">
-                      <Lock size={16} aria-hidden /> Request access
-                    </Button>
-                  ) : (
-                    <Button onClick={() => push(`Download started: ${r.title}`)} className="w-full">
-                      <Download size={16} aria-hidden /> {downloadLabel(r)}
-                    </Button>
-                  )}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Button variant="ghost" onClick={copy}>
-                      <Copy size={15} aria-hidden /> Copy link
-                    </Button>
-                    <Button variant="ghost" href={`/studio/?resource=${r.id}`}>
-                      <Megaphone size={15} aria-hidden /> Create outreach post
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </Enter>
-          </aside>
+    <article>
+      <header data-scene="dawn" data-paint="dawn" className="on-light">
+        <div className="wrap flex min-h-[clamp(380px,56svh,540px)] flex-col justify-end pb-[clamp(56px,9svh,90px)] pt-[118px]">
+          <MoveLink href="/archive/" className="group rise inline-flex min-h-11 items-center gap-2 self-start font-medium text-ink-2 hover:text-ink">
+            <ArrowLeft size={18} aria-hidden className="transition-transform duration-300 group-hover:-translate-x-1" /> Archive
+          </MoveLink>
+          <h1 className="display rise mt-2 max-w-[76%] text-[clamp(34px,4.7vw,76px)] !leading-[0.98] [overflow-wrap:anywhere] lg:max-w-[70%]">{r.title}</h1>
+          <p className="rise mt-5 max-w-[74%] text-[19px] text-ink-2" style={{ animationDelay: "0.12s" }}>{r.authors.join(", ")}</p>
         </div>
+      </header>
+      <div data-edge="surface" />
 
-        {related.length > 0 && (
-          <section className="mt-24" aria-labelledby="related-h">
-            <h2 id="related-h" className="display text-4xl md:text-5xl">
-              Related resources
-            </h2>
-            <ul className="mt-8 grid gap-5 md:grid-cols-3">
-              {related.map((x, i) => (
-                <motion.li
-                  key={x.id}
-                  initial={{ opacity: 0, y: reduce ? 0 : 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ type: "spring", duration: 0.6, bounce: 0.1, delay: reduce ? 0 : 0.7 + i * 0.05 }}
-                >
-                  <Card href={`/archive/item/?id=${x.id}`} className="h-full">
-                    <div className="relative">
-                      <Photo base={coverOf(x)} alt={`Cover image for ${x.title}`} className="aspect-[16/10]" sizes="(max-width: 768px) 100vw, 420px" />
-                      <div className="absolute left-3 top-3">
-                        <TypeBadge type={x.type} restricted={x.access === "restricted"} />
-                      </div>
-                    </div>
-                    <div className="p-5">
-                      <h3 className="line-clamp-2 text-[17px] font-medium leading-snug text-ice">{x.title}</h3>
-                      <p className="mt-2 text-sm text-frost">{formatDate(x.date)}</p>
-                    </div>
-                  </Card>
-                </motion.li>
-              ))}
-            </ul>
-          </section>
-        )}
+      <div className="wrap grid gap-12 pt-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-20">
+        <div className="min-w-0">
+          <div style={{ viewTransitionName: "record" }} className="overflow-hidden rounded-[var(--radius-sm)]">
+            {r.type === "media" && r.src ? (
+              <video className="aspect-[16/9] w-full bg-[#071838] object-cover" src={BASE + r.src} poster={photo(coverOf(r), 1280)} controls playsInline preload="metadata" />
+            ) : (
+              <Photo base={coverOf(r)} alt="" className="aspect-[16/9]" sizes="(max-width: 1023px) 100vw, 900px" eager />
+            )}
+          </div>
+          <p className="mt-9 max-w-[58ch] text-[clamp(20px,1.7vw,25px)] leading-[1.42]">{r.summary}</p>
+
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            {r.type === "activity" ? null : shut ? (
+              decision === "pending" ? <p className="font-medium text-amber">Your request is waiting for an admin.</p>
+              : decision === "denied" ? <p className="font-medium text-red">Your request for this file was turned down.</p>
+              : <Button onClick={() => setAsking(true)}>Request access</Button>
+            ) : (
+              <Button onClick={download}>Download the {r.type === "media" ? kindOf(r).toLowerCase() : r.type === "publication" ? "paper" : r.type}</Button>
+            )}
+            <Button variant="ghost" onClick={copy}>Copy link</Button>
+            <Button variant="ghost" href={`/studio/?resource=${encodeURIComponent(r.id)}`}>Write a post</Button>
+          </div>
+          <p role="status" className="mt-3 min-h-7 text-ink-2">{say}</p>
+
+          <dl className="mt-8 border-t-[1.5px] border-line">
+            {([
+              ["Type", <Kind key="k" r={r} />],
+              ...(r.type === "activity" ? [] : [["Collected", `${formatHeight(r.heightM)}, ${layerOf(r.stratum).where}`]]),
+              ...(r.type === "activity" ? [] : [["Published", formatDate(r.date)]]),
+              ...(exp ? [["Expedition", <MoveLink key="e" href={`/expeditions/#${exp.id}`} className="underline decoration-line-strong hover:decoration-orange">{exp.name}</MoveLink>]] : []),
+              ...facts(r),
+              ["Access", r.access === "open" ? "Open to everyone" : "On request"],
+            ] as [string, React.ReactNode][]).map(([k, v]) => (
+              <div key={k} className="grid gap-x-8 border-b-[1.5px] border-line py-3.5 sm:grid-cols-[150px_minmax(0,1fr)]">
+                <dt className="text-ink-3">{k}</dt>
+                <dd className="font-medium [overflow-wrap:anywhere]">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <ul className="mt-7 flex flex-wrap gap-1.5" aria-label="Tags">
+            {r.tags.map((t) => <li key={t}><MoveLink href={`/archive/?q=${encodeURIComponent(t)}`} className="choice">{t}</MoveLink></li>)}
+          </ul>
+        </div>
+        <aside className="max-lg:hidden"><div className="sticky top-[96px]"><Strip stratum={r.stratum} heightM={r.heightM} className="h-[min(70svh,600px)]" /></div></aside>
       </div>
 
-      <AnimatePresence>
-        {requesting && <RequestDialog title={r.title} onClose={() => setRequesting(false)} />}
-      </AnimatePresence>
+      {related.length > 0 && (
+        <section className="wrap pt-24" aria-labelledby="near">
+          <h2 id="near" className="display text-[clamp(34px,4vw,62px)]">Near this one</h2>
+          <ul className="mt-6 border-t-[1.5px] border-line">
+            {related.map((x) => (
+              <li key={x.id} className="record group">
+                <Photo base={coverOf(x)} className="aspect-[4/3]" sizes="180px" shared />
+                <div className="min-w-0">
+                  <h3 className="label text-[clamp(20px,1.8vw,27px)] leading-[1.14]">
+                    <MoveLink href={`/archive/item/?id=${encodeURIComponent(x.id)}`} shared=".record" className="after:absolute after:inset-0"><span className="hang-title">{x.title}</span></MoveLink>
+                  </h3>
+                  <p className="mt-1.5 text-ink-3"><Kind r={x} /></p>
+                </div>
+                <p className="display tabular hidden text-right text-[clamp(26px,2.6vw,40px)] md:block">{formatHeight(x.heightM)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {asking && (
+        <RequestDialog
+          r={r}
+          onClose={() => setAsking(false)}
+          onSent={(key) => {
+            setDecision("pending");
+            if (!LIVE) return;
+            setRef(key);
+            try {
+              localStorage.setItem(refKey(r.id), key);
+            } catch { /* they were told to keep the reference */ }
+          }}
+        />
+      )}
     </article>
   );
 }

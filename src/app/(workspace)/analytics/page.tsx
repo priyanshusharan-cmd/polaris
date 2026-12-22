@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/ui";
 import { Analytics } from "@/components/analytics/analytics";
+import { PageHeader } from "@/components/ui";
+import { WorkspaceBar } from "@/components/workspace-bar";
 
-export const metadata: Metadata = { title: "Analytics" };
+export const metadata: Metadata = { title: "Numbers" };
 
 export default function AnalyticsPage() {
   return (
     <>
-      <PageHeader
-        title="What people read and download"
-        lede="Reach across the published archive, plus the state of the outreach queue. Figures come from the sample data in this prototype."
-      />
+      <PageHeader compact title="Numbers" lede="What people read and download, layer by layer." />
+      <WorkspaceBar />
       <Analytics />
     </>
   );

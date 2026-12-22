@@ -1,3 +1,5 @@
+import { SITE_URL } from "@/lib/base";
+import { formatSpan } from "@/components/archive/shared";
 import { expeditionById } from "@/data/expeditions";
 import type { Channel, Resource, ResourceType } from "@/lib/types";
 
@@ -8,8 +10,8 @@ export const channelMeta: Record<Channel, { label: string; limit?: number; tags:
   instagram: { label: "Instagram", limit: 2200, tags: 6 },
   x: { label: "X", limit: 280, tags: 2 },
   linkedin: { label: "LinkedIn", limit: 3000, tags: 3 },
-  youtube: { label: "YouTube community post", limit: 1500, tags: 2 },
-  website: { label: "Website news", tags: 0 },
+  youtube: { label: "YouTube", limit: 1500, tags: 2 },
+  website: { label: "Website", tags: 0 },
 };
 
 const hooks: Record<Tone, Record<ResourceType, string>> = {
@@ -18,18 +20,21 @@ const hooks: Record<Tone, Record<ResourceType, string>> = {
     dataset: "New open dataset from the field:",
     publication: "New publication from Indian polar science:",
     media: "New from the polar archive:",
+    activity: "On the calendar:",
   },
   Curious: {
     report: "What does a full season on the ice look like on paper?",
     dataset: "What do the numbers say when the ice is the lab?",
-    publication: "What can a 68 metre core tell us about the past?",
+    publication: "What did our polar teams find out this time?",
     media: "Ever wondered what the poles look like up close?",
+    activity: "Want to meet the people who work on the ice?",
   },
   Celebratory: {
     report: "Out now: a season of work, written up.",
     dataset: "Out now: months of measurements, ready to use.",
     publication: "Out now: new results from our polar teams.",
     media: "Out now: fresh from the field.",
+    activity: "Everyone is welcome.",
   },
 };
 
@@ -49,7 +54,8 @@ export function hashtagsFor(r: Resource, channel: Channel): string[] {
   return Array.from(new Set(list)).slice(0, n);
 }
 
-export const resourceLink = (r: Resource) => `polaris.example/archive/item/?id=${r.id}`;
+const SITE = SITE_URL.replace("https://", "");
+export const resourceLink = (r: Resource) => `${SITE}/archive/item/?id=${encodeURIComponent(r.id)}`;
 
 function firstSentence(s: string) {
   const m = s.match(/^.*?[.!?](\s|$)/);
@@ -70,6 +76,8 @@ function lead(r: Resource): string {
       return `${r.pages} pages.`;
     case "publication":
       return r.journal + (r.volume ? ` ${r.volume}.` : ".");
+    case "activity":
+      return `${formatSpan(r.date, r.endDate)}, ${r.place}.`;
     default:
       return r.kind === "video" ? "Watch the footage." : "See the photographs.";
   }
@@ -83,8 +91,8 @@ export function generatePost(r: Resource, channel: Channel, toneIdx: number): st
   const tags = hashtagsFor(r, channel).join(" ");
   const link = resourceLink(r);
   const sentence = firstSentence(r.summary);
-  const expLine = exp ? `From ${exp.code}, ${exp.season}.` : "From the NCPOR archive.";
-  const open = r.access === "open" ? "Open access." : "Access on request.";
+  const expLine = exp ? `From ${exp.code}, ${exp.season}.` : "From the Polaris archive.";
+  const open = r.type === "activity" ? "" : r.access === "open" ? "Open access." : "Access on request.";
 
   switch (channel) {
     case "x": {
@@ -107,9 +115,3 @@ export function generatePost(r: Resource, channel: Channel, toneIdx: number): st
 }
 
 export const extractHashtags = (t: string) => Array.from(t.matchAll(/#\w+/g)).map((m) => m[0]);
-
-/** Deterministic fake engagement numbers from the resource's own views */
-export function fakeEngagement(r: Resource, channel: Channel) {
-  const seed = (r.views + r.id.length * 37 + channel.length * 11) % 997;
-  return { a: 40 + (seed % 380), b: 3 + (seed % 41), c: 1 + (seed % 17) };
-}

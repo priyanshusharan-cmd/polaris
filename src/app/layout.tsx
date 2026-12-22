@@ -1,46 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Epilogue, JetBrains_Mono } from "next/font/google";
+import { Anek_Devanagari, Anek_Latin } from "next/font/google";
 import "./globals.css";
 import { BASE } from "@/lib/base";
 import { PolarisProvider } from "@/lib/store";
-import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
+import { Nav } from "@/components/nav";
 import { SmoothScroll } from "@/components/smooth-scroll";
-import { CursorGlow, IntroProvider, ScrollProgress } from "@/components/fx";
+import { TransitionProvider } from "@/components/transition";
+import { World } from "@/components/world";
 
-const sans = Epilogue({ variable: "--font-sans-face", subsets: ["latin"], display: "swap" });
-const mono = JetBrains_Mono({ variable: "--font-mono-face", subsets: ["latin"], display: "swap" });
+const latin = Anek_Latin({ variable: "--font-latin", subsets: ["latin"], axes: ["wdth"], display: "swap" });
+const deva = Anek_Devanagari({ variable: "--font-deva", subsets: ["devanagari"], axes: ["wdth"], display: "swap", preload: false });
+
+const title = "Polaris: India's polar science, from the aurora to the sea floor";
+const description =
+  "One open archive for India's polar science. Reports, datasets, papers, photographs and films from Antarctica, the Arctic, the Himalaya and the Southern Ocean, each at the height it was collected.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://priyanshusharan-cmd.github.io"),
-  title: { default: "Polaris: India's polar science, brought to the surface", template: "%s · Polaris" },
-  description:
-    "Outreach portal and knowledge repository for India's polar science: expedition reports, datasets, publications, photographs and films, with tools to share them.",
-  openGraph: {
-    title: "Polaris: India's polar science, brought to the surface",
-    description: "Expedition reports, datasets, publications and media from Antarctica, the Arctic and the Himalaya.",
-    images: [`${BASE}/img/photo-f18527385.jpg`],
-  },
+  title: { default: title, template: "%s · Polaris" },
+  description,
+  alternates: { types: { "application/rss+xml": `${BASE}/feed.xml`, "application/feed+json": `${BASE}/feed.json` } },
+  authors: [{ name: "Priyanshu Sharan", url: "https://github.com/priyanshusharan-cmd" }],
+  openGraph: { title, description, type: "website", images: [{ url: `${BASE}/social.jpg`, width: 1280, height: 640 }] },
+  twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = { themeColor: "#050d16" };
+export const viewport: Viewport = { themeColor: "#0d2f85" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
-      <body className="antialiased">
-        <a href="#main" className="skip-link">
-          Skip to content
-        </a>
+    <html lang="en" data-nav-ink="light" className={`${latin.variable} ${deva.variable}`} suppressHydrationWarning>
+      <body>
+        <a href="#main" className="skip-link">Skip to content</a>
         <PolarisProvider>
-          <IntroProvider>
+          <TransitionProvider>
+            <World />
             <SmoothScroll />
-            <ScrollProgress />
-            <CursorGlow />
             <Nav />
             <main id="main">{children}</main>
             <Footer />
-          </IntroProvider>
+          </TransitionProvider>
         </PolarisProvider>
       </body>
     </html>

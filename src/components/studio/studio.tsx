@@ -1,289 +1,172 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import clsx from "clsx";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CalendarClock, Globe, Instagram, Linkedin, Loader2, RefreshCw, Search, Send, Twitter, Youtube, Check } from "lucide-react";
-import { Button, Photo } from "@/components/ui";
-import { CoverFallback } from "@/components/workflow/resource-card";
-import { GatePanel } from "@/components/workflow/gate";
+import { Button, Choices, Loading } from "@/components/ui";
+import { Field } from "@/components/workflow/fields";
+import { photo } from "@/data/photos";
+import { coverOf } from "@/components/archive/shared";
+import { LIVE } from "@/lib/api";
+import { BASE, SITE_URL } from "@/lib/base";
+import { layers } from "@/lib/strata";
 import { usePolaris } from "@/lib/store";
 import type { Channel, OutreachPost, PostStatus } from "@/lib/types";
-import { channelMeta, extractHashtags, generatePost, tones } from "./generate";
+import { channelMeta, extractHashtags, generatePost, resourceLink, tones } from "./generate";
+import { articleHtml, cardSize, drawCard } from "./card";
 import { PostPreview } from "./previews";
 
-const ease = [0.22, 1, 0.36, 1] as const;
-
-export const channelIcon: Record<Channel, typeof Globe> = { instagram: Instagram, x: Twitter, linkedin: Linkedin, youtube: Youtube, website: Globe };
-const channels = Object.keys(channelMeta) as Channel[];
-
-const pill: Record<PostStatus, string> = {
-  draft: "text-mist border-line-strong",
-  scheduled: "text-sun border-sun/40",
-  posted: "text-aurora border-aurora/40",
-  failed: "text-ember border-ember/40",
-};
-
-function tomorrow10() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(10, 0, 0, 0);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+const channels = (Object.keys(channelMeta) as Channel[]).map((id) => ({ id, label: channelMeta[id].label }));
+const stateName: Record<PostStatus, string> = { draft: "Draft", scheduled: "Scheduled", posted: "Posted", failed: "Cancelled" };
+const pad = (n: number) => String(n).padStart(2, "0");
+function tomorrow() {
+  const d = new Date(Date.now() + 86_400_000);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T10:00`;
 }
+const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function Studio() {
   const { ready } = usePolaris();
-  if (!ready) return <div className="wrap pb-24"><div className="h-96 animate-pulse rounded-[var(--radius-lg)] bg-panel/40" /></div>;
-  return <StudioInner />;
+  return ready ? <Desk /> : <Loading />;
 }
 
-function StudioInner() {
-  const { resources, posts, role, addPost, updatePost } = usePolaris();
-  const reduce = useReducedMotion();
-  const rv = (delay: number) => ({
-    initial: reduce ? false : { opacity: 0, y: 28 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, amount: 0.15 },
-    transition: { duration: 0.9, delay, ease },
-  } as const);
+function Desk() {
+  const { resources, posts, role, addPost, updatePost, setRole } = usePolaris();
   const params = useSearchParams();
+  const reduce = useReducedMotion();
   const published = useMemo(() => resources.filter((r) => r.status === "published"), [resources]);
-  const [q, setQ] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState(params.get("resource"));
   const [channel, setChannel] = useState<Channel>("instagram");
-  const [tone, setTone] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [tone, setTone] = useState<(typeof tones)[number]>("Informative");
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const [typed, setTyped] = useState<number | null>(null);
-  const [when, setWhen] = useState(tomorrow10);
-  const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState("");
+  const [at, setAt] = useState(tomorrow);
+  const [say, setSay] = useState("");
+  const [err, setErr] = useState("");
   const raf = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
-  useEffect(() => () => {
+  const r = published.find((x) => x.id === picked) ?? published[0];
+  const key = `${r?.id}|${channel}|${tone}`;
+  const draft = (t = tone, c = channel) => (r ? edits[`${r.id}|${c}|${t}`] ?? generatePost(r, c, tones.indexOf(t)) : "");
+  const full = draft();
+  const limit = channelMeta[channel].limit;
+  const over = !!limit && full.length > limit;
+
+  // a new voice is written out rather than swapped in
+  const write = (text: string) => {
     cancelAnimationFrame(raf.current);
-    clearTimeout(timer.current);
-  }, []);
-
-  const fromUrl = params.get("resource");
-  const id = picked ?? (published.some((r) => r.id === fromUrl) ? fromUrl : published[0]?.id);
-  const r = published.find((x) => x.id === id);
-  const key = `${id}|${channel}|${tone}`;
-  const generated = r ? generatePost(r, channel, tone) : "";
-  const full = drafts[key] ?? generated;
-  const shown = typed === null ? full : full.slice(0, typed);
-  const meta = channelMeta[channel];
-  const over = meta.limit ? full.length > meta.limit : false;
-
-  const list = published.filter((x) => (x.title + x.tags.join(" ")).toLowerCase().includes(q.trim().toLowerCase()));
-
-  const regenerate = () => {
-    const nextTone = (tone + 1) % 3;
-    setTone(nextTone);
-    if (!r || reduce) return;
-    const target = drafts[`${id}|${channel}|${nextTone}`] ?? generatePost(r, channel, nextTone);
-    cancelAnimationFrame(raf.current);
-    const t0 = performance.now();
-    const dur = Math.min(900, 250 + target.length * 2);
+    if (reduce) return setTyped(null);
+    const t0 = performance.now(), dur = Math.min(700, 220 + text.length);
     const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / dur);
+      const p = (now - t0) / dur;
       if (p >= 1) return setTyped(null);
-      setTyped(Math.floor(p * target.length));
+      setTyped(Math.floor(p * text.length));
       raf.current = requestAnimationFrame(step);
     };
-    setTyped(0);
     raf.current = requestAnimationFrame(step);
   };
 
-  const mk = (status: PostStatus): OutreachPost | undefined =>
-    r && {
-      id: `p-${Date.now()}`,
-      resourceId: r.id,
-      channel,
-      text: full,
-      hashtags: extractHashtags(full),
-      status,
-      scheduledFor: status === "scheduled" ? new Date(when).toISOString() : undefined,
-      createdAt: new Date().toISOString(),
+  const save = async (status: "draft" | "scheduled") => {
+    if (!r) return;
+    const post: OutreachPost = {
+      id: `post-${Date.now()}`, resourceId: r.id, channel, text: full, hashtags: extractHashtags(full), status,
+      scheduledFor: status === "scheduled" ? new Date(at).toISOString() : undefined, createdAt: new Date().toISOString(),
     };
-
-  const schedule = () => {
-    const p = mk("scheduled");
-    if (!p) return;
-    addPost(p);
-    setFlash(`Scheduled for ${new Date(when).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} on ${meta.label}.`);
-  };
-  const publishNow = () => {
-    const p = mk("posted");
-    if (!p) return;
-    setBusy(true);
-    timer.current = setTimeout(() => {
-      addPost(p);
-      setBusy(false);
-      setFlash(`Posted to ${meta.label}.`);
-    }, 1200);
+    const problem = await addPost(post);
+    setErr(problem ?? "");
+    setSay(problem ? "" : status === "draft" ? "Draft saved below." : `Scheduled for ${when(post.scheduledFor!)}.`);
   };
 
-  if (!r)
-    return (
-      <div className="wrap pb-24">
-        <p className="rounded-[var(--radius-lg)] border border-line bg-panel/60 p-8 text-frost">No published resources yet. Publish one from the review queue first.</p>
-      </div>
-    );
+  const copy = (what: string, value: string) => navigator.clipboard.writeText(value).then(() => (setErr(""), setSay(`${what} copied.`)), () => setErr("It could not be copied. Select the text and copy it by hand."));
+  const picture = async () => {
+    if (!r) return;
+    try {
+      const el = await drawCard(r, channel);
+      const blob = await new Promise<Blob | null>((ok) => el.toBlob(ok, "image/png"));
+      if (!blob) throw new Error("The picture could not be made.");
+      const url = URL.createObjectURL(blob);
+      Object.assign(document.createElement("a"), { href: url, download: `polaris-${channel}.png` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setErr("");
+      setSay("Picture saved.");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "The picture could not be made.");
+    }
+  };
+
+  if (!r) return <p className="wrap pt-16 text-[19px] text-ink-2">Nothing is published yet, so there is nothing to share.</p>;
 
   return (
-    <div className="wrap pb-24">
-      <div className="grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)_400px]">
-        {/* picker */}
-        <motion.section aria-labelledby="pick" className="min-w-0" {...rv(0)}>
-          <h2 id="pick" className="eyebrow">Pick a resource</h2>
-          <div className="relative mt-3">
-            <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mist" aria-hidden />
-            <label htmlFor="rq" className="sr-only">Search published resources</label>
-            <input id="rq" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search published resources" className="min-h-11 w-full rounded-[var(--radius)] border border-line bg-deep pl-10 pr-4 text-[15px] text-ice placeholder:text-mist focus:border-glacier/70 focus:outline-none" />
-          </div>
-          <ul className="mt-3 max-h-[420px] space-y-2 overflow-y-auto pr-1 xl:max-h-[620px]" data-lenis-prevent>
-            {list.map((x) => {
-              const on = x.id === id;
-              return (
-                <li key={x.id}>
-                  <button type="button" aria-pressed={on} onClick={() => { setPicked(x.id); setTyped(null); }} className={clsx("relative flex min-h-16 w-full items-center gap-3 rounded-[var(--radius)] border p-2 text-left transition-[border-color,background-color,transform] duration-200 active:scale-[0.98]", on ? "border-glacier/60 bg-glacier/10" : "border-line bg-panel/50 hover:border-line-strong")}>
-                    <span className="h-12 w-12 shrink-0 overflow-hidden rounded-[var(--radius-sm)]">
-                      {x.cover ? <Photo base={x.cover} alt="" className="h-12 w-12" sizes="48px" /> : <CoverFallback className="h-12 w-12" />}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="line-clamp-2 text-[13px] leading-snug text-ice">{x.title}</span>
-                      <span className="tabular text-xs text-mist">{x.type}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-            {list.length === 0 && <li className="p-4 text-[14px] text-mist">No match for that search.</li>}
-          </ul>
-        </motion.section>
-
-        {/* editor */}
-        <motion.section aria-labelledby="ed" className="min-w-0" {...rv(0.1)}>
-          <h2 id="ed" className="eyebrow">Write the post</h2>
-          <div role="tablist" aria-label="Channel" className="mt-3 flex gap-1 overflow-x-auto rounded-full border border-line bg-night/60 p-1">
-            {channels.map((c) => {
-              const Icon = channelIcon[c];
-              const on = c === channel;
-              return (
-                <button key={c} role="tab" aria-selected={on} onClick={() => { cancelAnimationFrame(raf.current); setTyped(null); setChannel(c); }} className={clsx("relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] transition-colors", on ? "text-night" : "text-frost hover:text-ice")}>
-                  {on && <motion.span layoutId="chan-tab" className="absolute inset-0 rounded-full bg-ice" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-                  <Icon size={16} className="relative" aria-hidden />
-                  <span className="relative">{c === "youtube" ? "YouTube" : channelMeta[c].label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-4">
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <label htmlFor="post" className="text-sm font-medium text-ice">Post text for {meta.label}, {tones[tone]} tone</label>
-              <span className={clsx("tabular text-xs transition-colors", over ? "text-ember" : "text-mist")} aria-live="polite">
-                {full.length}{meta.limit ? ` / ${meta.limit}` : ""}
-              </span>
-            </div>
-            <textarea id="post" rows={13} readOnly={typed !== null} value={shown} onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))} aria-invalid={over} className={clsx("w-full rounded-[var(--radius)] border bg-deep p-4 text-[15px] leading-relaxed text-ice focus:outline-none", over ? "border-ember/70" : "border-line focus:border-glacier/70")} />
-            {over && <p role="alert" className="mt-2 text-[13px] text-ember">{full.length - (meta.limit ?? 0)} characters over the {meta.label} limit.</p>}
-            <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-              <Button variant="ghost" onClick={regenerate}>
-                <motion.span animate={{ rotate: tone * 120 }} transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 200, damping: 18 }} className="inline-flex"><RefreshCw size={15} aria-hidden /></motion.span>
-                Regenerate in {tones[(tone + 1) % 3]} tone
-              </Button>
-              {drafts[key] !== undefined && (
-                <Button variant="quiet" onClick={() => setDrafts((d) => { const n = { ...d }; delete n[key]; return n; })}>Discard my edits</Button>
-              )}
-            </div>
-          </div>
-
-          {/* actions */}
-          <div className="mt-6 rounded-[var(--radius-lg)] border border-line bg-panel/60 p-4">
-            <h3 className="text-sm font-medium text-ice">Send it out</h3>
-            {role !== "admin" ? (
-              <div className="mt-3"><GatePanel need="admin" compact /></div>
-            ) : (
-              <div className="mt-3 space-y-4">
-                <div>
-                  <label htmlFor="when" className="mb-2 block text-sm text-frost">Schedule for</label>
-                  <input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="min-h-11 w-full rounded-[var(--radius)] border border-line bg-deep px-4 text-[15px] text-ice focus:border-glacier/70 focus:outline-none sm:w-auto" />
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button onClick={schedule} disabled={over || busy || !when}><CalendarClock size={16} aria-hidden /> Schedule post</Button>
-                  <Button variant="ghost" onClick={publishNow} disabled={over || busy}>
-                    {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />}
-                    {busy ? "Publishing…" : "Publish now"}
-                  </Button>
-                </div>
-                <AnimatePresence>
-                  {flash && (
-                    <motion.p key={flash} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease }} role="status" className="flex items-center gap-2 text-[14px] text-aurora">
-                      <Check size={15} aria-hidden /> {flash}
-                    </motion.p>
-                  )}
-                </AnimatePresence>
-              </div>
+    <div className="wrap pt-12">
+      <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
+        <div className="grid min-w-0 content-start gap-7">
+          <Field label="Record to share">
+            {(p) => (
+              <select id={p.id} className="field" value={r.id} onChange={(e) => setPicked(e.target.value)}>
+                {layers.map((l) => {
+                  const here = published.filter((x) => x.stratum === l.id);
+                  return here.length > 0 && <optgroup key={l.id} label={l.name}>{here.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</optgroup>;
+                })}
+              </select>
             )}
+          </Field>
+          <div><p className="label mb-2">Where it goes</p><Choices label="Channel" value={channel} options={channels} onChange={setChannel} /></div>
+          <div><p className="label mb-2">Voice</p><Choices label="Voice" value={tone} options={tones.map((t) => ({ id: t, label: t }))} onChange={(t) => (setTone(t), write(draft(t)))} /></div>
+          <Field label="Post" aside={limit ? `${full.length} of ${limit}` : `${full.length}`} error={over ? `${full.length - limit!} characters too long for ${channelMeta[channel].label}.` : undefined}>
+            {(p) => <textarea {...p} rows={12} className="field !leading-[1.5]" readOnly={typed !== null} value={typed === null ? full : full.slice(0, typed)} onChange={(e) => setEdits((s) => ({ ...s, [key]: e.target.value }))} />}
+          </Field>
+          <div className="flex flex-wrap gap-2.5">
+            <Button variant="ghost" onClick={() => void copy("Text", full)}>Copy text</Button>
+            {channel === "website" && <Button variant="ghost" onClick={() => void copy("Web page code", articleHtml(r, full, `https://${resourceLink(r)}`, SITE_URL + photo(coverOf(r), 960).replace(/^.*?(?=\/img\/)/, "")))}>Copy as HTML</Button>}
+            <Button variant="ghost" onClick={() => void picture()}>Save picture, {cardSize[channel].join(" × ")}</Button>
           </div>
-        </motion.section>
-
-        {/* preview */}
-        <motion.section aria-labelledby="pv" className="min-w-0" {...rv(0.2)}>
-          <h2 id="pv" className="eyebrow">Live preview</h2>
-          <div className="mt-3 xl:sticky xl:top-24">
+          {role === "admin" ? (
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="w-full sm:w-auto"><Field label="Post it at">{(p) => <input {...p} type="datetime-local" className="field" value={at} onChange={(e) => setAt(e.target.value)} />}</Field></div>
+              <Button disabled={over || !at} onClick={() => void save("scheduled")}>Schedule</Button>
+              <Button variant="ghost" disabled={over} onClick={() => void save("draft")}>Save draft</Button>
+            </div>
+          ) : (
+            <div>
+              <p className="max-w-[50ch] text-ink-2">Anyone can try the wording. Saving and scheduling is for admins.</p>
+              {LIVE ? role === "visitor" && <Button className="mt-4" href="/signin/">Sign in</Button> : <Button className="mt-4" onClick={() => setRole("admin")}>Continue as an admin</Button>}
+            </div>
+          )}
+          <p role="status" className="-mt-3 min-h-6 font-medium text-green">{say}</p>
+          {err && <p role="alert" className="-mt-6 font-medium text-red">{err}</p>}
+        </div>
+        <div className="min-w-0">
+          <div className="lg:sticky lg:top-[150px]">
             <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={channel + id} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease }}>
-                <PostPreview channel={channel} text={shown} r={r} />
+              <motion.div key={channel + r.id} initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+                <PostPreview channel={channel} text={typed === null ? full : full.slice(0, typed)} r={r} />
               </motion.div>
             </AnimatePresence>
           </div>
-        </motion.section>
+        </div>
       </div>
 
-      {/* queue */}
-      <motion.section aria-labelledby="qu" className="mt-16" {...rv(0)}>
-        <h2 id="qu" className="eyebrow">Post queue</h2>
-        <div className="mt-4 overflow-hidden rounded-[var(--radius-lg)] border border-line bg-panel/50">
-          <div className="tabular hidden grid-cols-[150px_minmax(0,1fr)_170px_120px_260px] gap-4 border-b border-line px-5 py-3 text-xs text-mist md:grid" aria-hidden>
-            <span>Channel</span><span>Resource</span><span>When</span><span>Status</span><span>Actions</span>
-          </div>
-          {posts.length === 0 ? (
-            <p className="p-8 text-center text-[14px] text-mist">No posts yet. Schedule or publish one above.</p>
-          ) : (
-            <ul>
-              <AnimatePresence initial={false}>
-                {posts.map((p) => {
-                  const Icon = channelIcon[p.channel];
-                  const res = resources.find((x) => x.id === p.resourceId);
-                  const t = p.scheduledFor ?? p.createdAt;
-                  return (
-                    <motion.li key={p.id} layout={!reduce} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease }} className="grid gap-3 border-b border-line px-5 py-4 last:border-b-0 md:grid-cols-[150px_minmax(0,1fr)_170px_120px_260px] md:items-center md:gap-4">
-                      <span className="flex items-center gap-2 text-[14px] text-ice"><Icon size={17} className="text-glacier" aria-hidden />{channelMeta[p.channel].label.replace(" community post", "")}</span>
-                      <span className="truncate text-[14px] text-frost">{res?.title ?? p.resourceId}</span>
-                      <span className="tabular text-xs text-mist">{new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-                      <span><span className={clsx("tabular inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs", pill[p.status])}><span className="h-1.5 w-1.5 rounded-full bg-current" />{p.status}</span></span>
-                      <span className="flex flex-wrap gap-2">
-                        {p.status === "scheduled" && role === "admin" ? (
-                          <>
-                            <Button variant="ghost" onClick={() => updatePost(p.id, { status: "posted" })}>Mark as posted</Button>
-                            <Button variant="quiet" onClick={() => updatePost(p.id, { status: "failed" })}>Cancel post</Button>
-                          </>
-                        ) : (
-                          <span className="text-xs text-mist">{p.status === "scheduled" ? "Admin only" : "No actions"}</span>
-                        )}
-                      </span>
-                    </motion.li>
-                  );
-                })}
-              </AnimatePresence>
-            </ul>
-          )}
-        </div>
-      </motion.section>
+      <section className="mt-20" aria-labelledby="queue">
+        <h2 id="queue" className="display text-[clamp(30px,3.4vw,50px)]">Lined up</h2>
+        {posts.length === 0 ? (
+          <p className="mt-3 text-ink-2">No posts yet. Drafts and scheduled posts are listed here.</p>
+        ) : (
+          <ul className="mt-6 border-t-[1.5px] border-line">
+            {posts.map((p) => (
+              <li key={p.id} className="grid items-center gap-x-8 gap-y-1 border-b-[1.5px] border-line py-4 md:grid-cols-[110px_minmax(0,1fr)_190px_auto]">
+                <span className="label">{channelMeta[p.channel].label}</span>
+                <span className="truncate text-ink-2">{resources.find((x) => x.id === p.resourceId)?.title ?? "A record that is no longer here"}</span>
+                <span className="text-ink-2">{p.status === "scheduled" && p.scheduledFor ? when(p.scheduledFor) : stateName[p.status]}</span>
+                <span className="flex min-h-11 items-center justify-end">
+                  {role === "admin" && p.status !== "posted" && <Button variant="quiet" onClick={async () => setErr((await updatePost(p.id, { status: "posted" })) ?? "")}>Mark as posted</Button>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-5 max-w-[60ch] text-ink-3">Polaris prepares and times the posts. It is not connected to any social account, so a person still presses send. Websites can also take new records by themselves from the <a className="underline" href={`${BASE}/feed.xml`}>RSS</a> or <a className="underline" href={`${BASE}/feed.json`}>JSON</a> feed.</p>
+      </section>
     </div>
   );
 }

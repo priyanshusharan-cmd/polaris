@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ArchiveBrowser } from "@/components/archive/archive-browser";
 
 export const metadata: Metadata = {
-  title: "Knowledge archive",
+  title: "Archive",
   description: "Search expedition reports, datasets, publications and media from India's polar programme.",
 };
 
