@@ -1,0 +1,17 @@
+# docker compose up  →  http://localhost:8787
+# The demo accounts and their one-time passwords are printed in the log on the first run.
+services:
+  polaris:
+    image: ghcr.io/priyanshusharan-cmd/polaris:latest
+    build: .
+    ports: ["127.0.0.1:8787:8787"]
+    environment:
+      PUBLIC_ORIGIN: http://localhost:8787
+      POLARIS_DEMO: "1"
+    volumes: ["polaris:/data"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+volumes:
+  polaris:
