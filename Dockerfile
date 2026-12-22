@@ -1,12 +1,13 @@
 # The whole product in one container: the site and its API on one origin.
-FROM node:24-alpine AS build
+# Built once on the native machine: the output is plain files, the same for every platform.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build:app
 
-FROM node:24-alpine AS modules
+FROM --platform=$BUILDPLATFORM node:24-alpine AS modules
 WORKDIR /app
 COPY package.json package-lock.json ./
 # The server needs three small packages; the site is already plain files.
