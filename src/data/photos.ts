@@ -4,7 +4,7 @@
  * Each base has -500.jpg and -960.jpg variants; the bare name is ~1280px.
  */
 
-import { BASE } from "@/lib/base";
+import { BASE } from "../lib/base.ts";
 export const photos = {
   icebergBlue: "/img/photo-f18527385",
   icebergGrey: "/img/photo-f17925018",

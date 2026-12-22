@@ -1,4 +1,4 @@
-import type { ResourceStatus } from "./types";
+import type { ResourceStatus } from "./types.ts";
 
 /**
  * Resource lifecycle — the same machine drawn in the UML state diagram.
@@ -28,15 +28,15 @@ export const statusLabel: Record<ResourceStatus, string> = {
   archived: "Archived",
 };
 
-/** Tailwind classes for the status chip */
+/** The pattern in StatusMark carries the state; the ink only supports it. */
 export const statusTone: Record<ResourceStatus, string> = {
-  draft: "text-mist border-line-strong",
-  submitted: "text-sun border-sun/40",
-  under_review: "text-glacier border-glacier/40",
-  revision: "text-ember border-ember/40",
-  approved: "text-aurora border-aurora/40",
-  published: "text-ice border-ice/40",
-  archived: "text-mist border-line",
+  draft: "text-ink-3",
+  submitted: "text-amber",
+  under_review: "text-blue",
+  revision: "text-red",
+  approved: "text-green",
+  published: "text-ink",
+  archived: "text-ink-3",
 };
 
 export const pipeline: ResourceStatus[] = [
