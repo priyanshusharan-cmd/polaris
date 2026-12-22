@@ -1,51 +1,49 @@
-# Polaris — design system
+# Design
 
-Outreach portal and knowledge repository for India's polar science (SIH26063, NCPOR / MoES).
-Prototype frontend for the OOM mini project. Mock data only, no backend.
+## The idea
+Every Indian classroom has painted wall charts: one tall picture, labelled in two languages, that shows how a thing is built. Polaris is that chart for the polar world, alive. It is one vertical section from the pole star to the sea bed, and every record hangs where it was collected.
 
-## Look
-- **Ground:** polar night `--night #050d16`, raised `--deep`, cards `--panel` / `--panel-2`, hairlines `--line`.
-- **Ink:** `--ice` (primary), `--frost` (secondary), `--mist` (muted).
-- **Accents:** `--glacier #7fd8ea` (links, focus, eyebrows), `--aurora #5cf2b0` (success, live, data), `--sun` (pending), `--ember` (rejected/changes).
-- **Never violet or lavender.**
-- **Type:** Instrument Serif for display (`.display`, italic for emphasis), Geist for UI, Geist Mono for eyebrows/data (`.eyebrow`, `.mono`).
-- **Radius:** 8 / 14 / 22px. Cards 22px, inputs 14px, chips/buttons full pill.
-- Tailwind v4 tokens: `bg-night bg-deep bg-panel bg-panel-2 border-line border-line-strong text-ice text-frost text-mist text-glacier text-aurora text-sun text-ember font-display font-mono`.
+One orange line runs through everything. It marks where you are, what you can press, and what is moving. Nothing else is orange.
 
-## Layout
-- Every block sits inside `.wrap` (max 1320px, side gutter clamp(16px, 4vw, 48px)): equal left/right edges.
-- App pages start with `<PageHeader>` (it clears the fixed 68px nav).
-- One column at 390px, buttons full width on phones, every control ≥ 44px tall.
+## Layers
+| Layer | Colour | Instrument | Ink on top |
+|---|---|---|---|
+| Air वायु | Ultramarine through cerulean to a peach horizon | Weather balloon | Light, then dark near the horizon |
+| Surface धरातल | Snow, dawn, five stations | | Dark |
+| Ice हिम | White to deep glacier blue | Ice drill | Dark, turning light 56% of the way down |
+| Sea सागर | Teal to near-black blue | Water sampler | Light |
+| Bed तल | Ochre and red clay with dropped stones | Sediment corer | Cream |
+
+Pages other than the home page open on the horizon and are printed on the snow below it. Every page ends in the sediment. No violet.
+
+## Tokens
+In [`globals.css`](src/app/globals.css): `--ground`, `--card`, `--ink`, `--ink-2`, `--ink-3`, `--line`, `--orange`, plus `--blue`, `--green`, `--amber`, `--red` for states. Put `.on-dark`, `.on-bed` or `.on-light` on a section and every token inside it follows. Corners are 4, 6 and 10 px.
+
+## Type
+Anek Latin and Anek Devanagari, by the Indian foundry Ek Type, for everything. Its width axis is part of the voice: layer names widen from 75% to 105% as the instrument reaches them. Headlines are 600 weight, sentence case, tracked to -0.03em. Numbers in tables and tags are tabular.
+
+## The scene
+- [`world/shader.ts`](src/components/world/shader.ts) paints the section. The four boundaries arrive as screen positions measured from the page, so layers and content always meet.
+- [`world/instruments.ts`](src/components/world/instruments.ts) builds the four instruments. Each is clipped to its own layer, which is how one becomes the next.
+- [`world/world.tsx`](src/components/world/world.tsx) reads the page and runs the frame.
+
+| Attribute | Meaning |
+|---|---|
+| `data-scene` | `section`, `dawn` or `night` |
+| `data-edge` | Top of the `surface`, `sea` or `bed` |
+| `data-height` | Metres. The tag on the line reads between these |
+| `data-follow` | Gets `--p` from 0 to 1 as the instrument arrives |
+| `data-paint` | Layer the page paints itself until the scene is ready |
 
 ## Motion
-- Things enter once on mount (`<Enter>`), never fade in on scroll.
-- Hover: linked card lifts 2px (`<Card href>`), photo zooms 1.03 inside its frame (`<Photo>` in a `.group`), buttons step up 1px and press to 0.97, underlines draw.
-- No tilt, no carousels, no auto-rotating tabs, no parallax on text.
-- Layout changes (filtering, moving cards between columns) animate with `motion` `layout` / `AnimatePresence`.
-- Loops that run past 5s need a pause control. Respect `useReducedMotion()`.
-- Easing `[0.22, 1, 0.36, 1]` (ease-out-expo), 200–300ms for UI, 600–900ms for entrances.
+- Things are let down from above: button fills, menus, section lines.
+- Movement on the home page is tied to the descent, never to a timer.
+- A photograph in a list becomes the photograph on its page through View Transitions.
+- One easing, `cubic-bezier(0.22, 1, 0.36, 1)`.
+- With reduced motion the scene holds still, nothing swings, and every record is already open.
 
-## Copy
-- Plain, specific, no hype words ("revolutionary", "seamless", "unlock", "cutting-edge", "elevate").
-- Headings name a thing; buttons are verb + object ("Search the archive", "Submit for review").
-- No captions under images. No lorem ipsum.
+## State is a mark
+[`status-mark.tsx`](src/components/status-mark.tsx) draws a record's state as a length of line: dashed for a draft, one tick when submitted, doubled in review, a gap when changes are needed, an open end when approved, a solid end when published.
 
-## Shared building blocks (do not fork)
-- `src/components/ui.tsx`: Button, Arrow, Card, Photo, Chip, StatusChip, TypeBadge, PageHeader, Enter, Stat, formatNumber, formatDate.
-- `src/lib/store.tsx`: `usePolaris()` exposes role, setRole, resources (seed + uploaded, with live status), addResource, transition(id, to, note), history, posts, addPost, updatePost, reset, ready.
-- `src/lib/workflow.ts`: lifecycle transitions, labels and tones (mirrors the UML state diagram).
-- `src/lib/types.ts`: domain model (mirrors the UML class diagram).
-- `src/data/*`: expeditions, stations, resources, photos (`photo(base, size)`, `srcSet(base)`).
-
-## UML ↔ UI map
-| UML | Where it shows |
-|---|---|
-| Use case: Browse / Search archive | `/archive`, `/archive/item` |
-| Use case: Request dataset access («extend») | restricted item → request form |
-| Use case: Upload resource («include» login/role) | `/upload` (Researcher) |
-| Use case: Review / approve | `/admin` (Admin) |
-| Use case: Generate & schedule outreach post | `/studio` |
-| Use case: View analytics | `/analytics` |
-| Class diagram | `src/lib/types.ts` |
-| State diagram (Resource lifecycle) | `src/lib/workflow.ts`, status chips, admin board |
-| Sequence: upload → review → publish → post | the demo flow across `/upload` → `/admin` → `/studio` |
+## Words
+Plain and specific. Buttons say what they do. Errors say what is wrong and what to do about it. No invented totals: every number comes from the records.
