@@ -2,6 +2,7 @@
 
 <p align="center">
   <a href="https://priyanshusharan-cmd.github.io/polaris/"><b>Open the site</b></a> ·
+  <a href="docs/USER_MANUAL.md">User manual</a> ·
   <a href="docs/API.md">API</a> ·
   <a href="SECURITY.md">Security</a> ·
   <a href="DESIGN.md">Design</a>
@@ -111,4 +112,4 @@ Made by [Priyanshu Sharan](https://github.com/priyanshusharan-cmd).
 
 The records are samples written to show how the archive works. They are not NCPOR's own. Photographs come from Wikimedia Commons contributors and NASA under CC0, CC BY, CC BY-SA and public domain terms, listed in [`credits.json`](public/img/credits.json). Coastlines are from Natural Earth. The typeface is Anek by Ek Type.
 
-[MIT licence](LICENSE)
+[MIT licence](LICENSE) · [Privacy](docs/PRIVACY_POLICY.md) · [Terms](docs/TERMS_AND_CONDITIONS.md)
