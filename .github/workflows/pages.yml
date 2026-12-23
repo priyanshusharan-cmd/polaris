@@ -37,7 +37,7 @@ jobs:
       pages: write
       id-token: write
     environment:
-      name: polaris
+      name: Polaris
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
