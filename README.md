@@ -1,11 +1,3 @@
-
-
-https://github.com/user-attachments/assets/67dcc23e-2426-464d-9271-51ccefda596e
-
-
-
-
-
 <a href="https://priyanshusharan-cmd.github.io/polaris/"><img src="docs/hero.svg" alt="Polaris, from the aurora to the sea floor. An instrument on an orange line goes down through air, ice, sea and sea bed." width="100%"></a>
 
 <p align="center">
@@ -20,6 +12,13 @@ https://github.com/user-attachments/assets/67dcc23e-2426-464d-9271-51ccefda596e
   <a href="https://github.com/priyanshusharan-cmd/polaris/actions/workflows/checks.yml"><img src="https://github.com/priyanshusharan-cmd/polaris/actions/workflows/checks.yml/badge.svg" alt="Checks"></a>
   <a href="https://github.com/priyanshusharan-cmd/polaris/releases"><img src="https://img.shields.io/github/v/release/priyanshusharan-cmd/polaris?color=ff5a1f&label=release" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/priyanshusharan-cmd/polaris?color=0d2f85" alt="MIT licence"></a>
+</p>
+
+https://github.com/user-attachments/assets/67dcc23e-2426-464d-9271-51ccefda596e
+
+<p align="center">
+  <a href="https://github.com/priyanshusharan-cmd/polaris/releases/download/v1.0.0/polaris-film-4k-60fps.mp4"><b>Download the film in 4K</b></a><br>
+  <sub>3840 × 2160, 60 frames a second, 4 min 7 s, 715 MB</sub>
 </p>
 
 Polaris is an open archive for India's polar science. Every report, dataset, paper, photograph and film hangs at the height it was collected, from satellites 824 km up to mud 4,180 m down. Scroll, and an instrument on a line goes down past them.
