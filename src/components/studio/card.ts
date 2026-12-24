@@ -31,7 +31,7 @@ function wrap(c: CanvasRenderingContext2D, text: string, width: number) {
 /** Draws a finished picture for a post: the photograph, the title on snow, and the line hung at the record's height. */
 export async function drawCard(r: Resource, channel: Channel): Promise<HTMLCanvasElement> {
   const [W, H] = cardSize[channel];
-  const [img] = await Promise.all([load(photo(coverOf(r), 1280)), document.fonts.ready]);
+  const [img] = await Promise.all([load(photo(coverOf(r), 1920)), document.fonts.ready]);
   const el = document.createElement("canvas");
   el.width = W;
   el.height = H;
@@ -95,7 +95,8 @@ export async function drawCard(r: Resource, channel: Channel): Promise<HTMLCanva
     const t = formatHeight(r.heightM);
     c.font = `650 ${4 * u}px ${face}`;
     const w = c.measureText(t).width + 3 * u;
-    const left = Math.min(x + 3 * u, W - w - 2 * u);
+    // a long height goes to the other side of the line, so it never covers the dot
+    const left = x + 3 * u + w > W - 2 * u ? x - 3 * u - w : x + 3 * u;
     c.fillStyle = "#ff5a1f";
     c.beginPath();
     c.roundRect(left, to - 3.1 * u, w, 6.2 * u, 0.6 * u);

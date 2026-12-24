@@ -88,7 +88,7 @@ function Season({ e }: { e: Expedition }) {
         )}
       </div>
       <div className="self-start">
-        <Photo base={e.cover} className="aspect-[4/3]" sizes="(max-width: 767px) 100vw, 40vw" />
+        <Photo base={e.cover} sizes="(max-width: 767px) 100vw, 40vw" />
         <ul className="mt-4 text-ink-2">{e.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
       </div>
     </article>

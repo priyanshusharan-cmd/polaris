@@ -3,6 +3,9 @@
  *
  * Lengths are in screen heights. `sy` runs down the screen; the four boundaries arrive already
  * converted to screen space, so a layer always meets the next one exactly where the page does.
+ *
+ * Three programs: the backdrop, the pass that enlarges it when a slow device draws it small, and
+ * the orange line, which is always drawn at the screen's own resolution.
  */
 
 export const vertex = /* glsl */ `
@@ -36,6 +39,7 @@ uniform float uSunX;
 uniform float uCopy;     // 1 where text sits to the left of the line
 uniform float uAuroraY;  // screen y of the aurora's foot
 uniform float uDetail;    // 0 on slow devices
+uniform float uGrain;     // hides banding; left to the enlarging pass when there is one
 
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -379,20 +383,61 @@ void main() {
     col = p.y < floorY + px ? mix(col, c, smoothstep(-px, px, p.y - floorY)) : c;
   }
 
-  // the line, slack under its own swing
-  if (p.y > uLineTop && p.y < uPayload) {
-    float k = clamp((p.y - uLineTop) / max(uPayload - uLineTop, .001), 0., 1.);
-    float x = uLineX + uSway * k * k;
-    float w = max(px * 1.1, .00115);
-    float on = smoothstep(w + px, w, abs(p.x - x));
-    if (p.y > surface && p.y < under) {                       // inside its bore hole
-      float hole = smoothstep(.0085 + px, .0085, abs(p.x - uLineX));
-      col = mix(col, col * vec3(.80, .92, 1.0) + .05, hole * .8);
-    }
-    col = mix(col, vec3(1., .36, .10), on);
+  // the bore hole the line hangs in; the line itself is drawn over the top, at full resolution
+  if (p.y > uLineTop && p.y < uPayload && p.y > surface && p.y < under) {
+    float hole = smoothstep(.0085 + px, .0085, abs(p.x - uLineX));
+    col = mix(col, col * vec3(.80, .92, 1.0) + .05, hole * .8);
   }
 
-  col += (hash(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * .018;
+  col += (hash(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * uGrain;
   outColor = vec4(col, 1.);
 }
+`;
+
+/** Enlarges a backdrop drawn below the screen's resolution. Catmull-Rom, in five taps, keeps edges that a plain stretch would smear. */
+export const enlarge = /* glsl */ `
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+uniform sampler2D uMap;
+uniform vec2 uFrom;       // size of the small picture, px
+uniform float uTime;
+uniform float uGrain;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+void main() {
+  vec2 at = vUv * uFrom, c = floor(at - .5) + .5, f = at - c;
+  vec2 w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f);
+  vec2 w12 = w1 + w2, t0 = (c - 1.) / uFrom, t3 = (c + 2.) / uFrom, t12 = (c + w2 / w12) / uFrom;
+  vec4 sum = vec4(texture(uMap, vec2(t12.x, t0.y)).rgb, 1.) * (w12.x * w0.y)
+           + vec4(texture(uMap, vec2(t0.x, t12.y)).rgb, 1.) * (w0.x * w12.y)
+           + vec4(texture(uMap, t12).rgb, 1.) * (w12.x * w12.y)
+           + vec4(texture(uMap, vec2(t3.x, t12.y)).rgb, 1.) * (w3.x * w12.y)
+           + vec4(texture(uMap, vec2(t12.x, t3.y)).rgb, 1.) * (w12.x * w3.y);
+  outColor = vec4(max(sum.rgb / sum.w, 0.) + (hash(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * uGrain, 1.);
+}
+`;
+
+/** The line, slack under its own swing: a ribbon two pixels wider than what is seen, so its edge can fade. */
+export const lineVertex = /* glsl */ `
+uniform vec2 uScreen;     // canvas, px
+uniform float uLineX;
+uniform float uLineTop;
+uniform float uPayload;
+uniform float uSway;
+out float vAcross;        // px from the middle
+out float vHalf;
+void main() {
+  float px = 1. / uScreen.y, k = 1. - position.y;
+  vHalf = max(1.1, .00115 * uScreen.y) + .5;
+  vAcross = position.x * (vHalf + 1.5);
+  vec2 p = vec2(uLineX + uSway * k * k + vAcross * px, mix(uLineTop, uPayload, k));
+  gl_Position = vec4(p.x * uScreen.y / uScreen.x * 2. - 1., 1. - p.y * 2., 0., 1.);
+}
+`;
+export const lineFragment = /* glsl */ `
+precision highp float;
+in float vAcross;
+in float vHalf;
+out vec4 outColor;
+void main() { outColor = vec4(1., .36, .10, clamp(vHalf + .5 - abs(vAcross), 0., 1.)); }
 `;

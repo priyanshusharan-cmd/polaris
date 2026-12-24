@@ -174,7 +174,7 @@ export function ArchiveBrowser() {
                     onPointerEnter={() => setNear(r.id)}
                     onFocus={() => setNear(r.id)}
                   >
-                    <Photo base={coverOf(r)} className="aspect-[4/3]" sizes="180px" shared />
+                    <Photo base={coverOf(r)} sizes="180px" shared />
                     <div className="min-w-0">
                       <h2 className="label text-[clamp(20px,1.8vw,27px)] leading-[1.14]">
                         <MoveLink href={`/archive/item/?id=${encodeURIComponent(r.id)}`} shared=".record" className="after:absolute after:inset-0">

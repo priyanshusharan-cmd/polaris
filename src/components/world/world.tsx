@@ -6,11 +6,17 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { onTick } from "@/lib/ticker";
 import { buildInstruments } from "./instruments";
-import { fragment, vertex } from "./shader";
+import { governor } from "./governor";
+import { enlarge, fragment, lineFragment, lineVertex, vertex } from "./shader";
 import { FAR, heightAt, MEASURED, noMarks as none, world, type Marks } from "./state";
 
 /** World units per screen height */
 const UNITS = 10;
+/** The most pixels the canvas will hold: a 5K display at full resolution */
+const MOST_PIXELS = 5120 * 2880;
+/** How much of the screen's resolution the backdrop is drawn at. It only steps down while frames are late. */
+const SHARES = [1, 0.78, 0.6];
+const GRAIN = 0.018;
 
 /** Read the page: which layers it has, and where each record sits. */
 function readMarks(): Marks {
@@ -73,7 +79,7 @@ export function World() {
       uIceSpan: { value: 1 }, uSeaSpan: { value: 1 }, uBedSpan: { value: 1 },
       uAlt0: { value: 0 }, uAltK: { value: 0.3 },
       uStar: { value: new THREE.Vector2(1, 0.15) }, uLineX: { value: 1 }, uLineTop: { value: 0 }, uPayload: { value: 0.3 }, uSway: { value: 0 },
-      uPointer: { value: new THREE.Vector2() }, uCopy: { value: 1 }, uAuroraY: { value: 0.8 }, uSunX: { value: 0.4 }, uDetail: { value: 1 },
+      uPointer: { value: new THREE.Vector2() }, uCopy: { value: 1 }, uAuroraY: { value: 0.8 }, uSunX: { value: 0.4 }, uDetail: { value: 1 }, uGrain: { value: GRAIN },
     };
     const back = new THREE.Scene();
     const quad = new THREE.Mesh(
@@ -83,6 +89,25 @@ export function World() {
     quad.frustumCulled = false;
     back.add(quad);
     const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    // where the backdrop is drawn when it is smaller than the screen, and the pass that enlarges it
+    const small = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, type: renderer?.extensions.has("EXT_color_buffer_float") ? THREE.HalfFloatType : THREE.UnsignedByteType });
+    const blit = new THREE.Scene();
+    const blitQuad = new THREE.Mesh(
+      quad.geometry,
+      new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: enlarge, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { uMap: { value: small.texture }, uFrom: { value: new THREE.Vector2(1, 1) }, uTime: u.uTime, uGrain: { value: GRAIN } } }),
+    );
+    blitQuad.frustumCulled = false;
+    blit.add(blitQuad);
+
+    const uScreen = { value: new THREE.Vector2(1, 1) };
+    const lines = new THREE.Scene();
+    const ribbon = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 1, 1, 48).translate(0, 0.5, 0),
+      new THREE.ShaderMaterial({ vertexShader: lineVertex, fragmentShader: lineFragment, glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uScreen, uLineX: u.uLineX, uLineTop: u.uLineTop, uPayload: u.uPayload, uSway: u.uSway } }),
+    );
+    ribbon.frustumCulled = false;
+    lines.add(ribbon);
 
     const front = new THREE.Scene();
     const fov = 24;
@@ -106,20 +131,32 @@ export function World() {
       tools.forEach((t) => front.add(t.group));
     }
 
-    /* ── size and quality ── */
-    const ratios = [Math.min(devicePixelRatio, 1.6), 1.15, 0.85, 0.65];
-    let quality = innerWidth < 700 ? 1 : 0;
+    /* ── size and quality ──
+       The canvas always matches the screen, so the line, the instruments and every edge on them are
+       sharp. Only the backdrop may be drawn smaller, and it goes back up when the device keeps pace. */
+    const pace = governor(SHARES.length, innerWidth < 700 ? 1 : 0);
+    const share = () => {
+      const k = SHARES[pace.step];
+      u.uDetail.value = pace.step < 2 ? 1 : 0;
+      u.uGrain.value = k < 1 ? 0 : GRAIN;
+      if (k < 1) small.setSize(Math.round(uScreen.value.x * k), Math.round(uScreen.value.y * k));
+      u.uRes.value.set(k < 1 ? small.width : uScreen.value.x, k < 1 ? small.height : uScreen.value.y);
+      blitQuad.material.uniforms.uFrom.value.copy(u.uRes.value);
+      dirty = true;
+    };
     const resize = () => {
       world.W = document.documentElement.clientWidth;
-      world.H = innerHeight;
+      // the canvas is as tall as the screen with the browser's bars tucked away, so it never stretches when they move
+      world.H = el.clientHeight || innerHeight;
       if (renderer) {
-        renderer.setPixelRatio(Math.min(ratios[quality], devicePixelRatio));
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(MOST_PIXELS / (world.W * world.H))));
         renderer.setSize(world.W, world.H, false);
-        renderer.getDrawingBufferSize(u.uRes.value);
+        renderer.getDrawingBufferSize(uScreen.value);
       }
       camera.aspect = world.W / world.H;
       camera.updateProjectionMatrix();
-      u.uDetail.value = quality < 2 ? 1 : 0;
+      pace.restart();
+      share();
       measure();
     };
     const measure = () => {
@@ -148,7 +185,6 @@ export function World() {
     const pointer = new THREE.Vector2(), eased = new THREE.Vector2();
     let pluck = 0;
     let spin = 0;
-    let slow = 0, frames = 0;
     let shown = true, ready = false;
     let navInk = "", navVeil = "";
 
@@ -278,8 +314,17 @@ export function World() {
       lamp.position.set(x - 1.4, wy(attach) - 2.6 * scale, 2.6);
       front.environmentIntensity = 0.55 - 0.3 * deep;
 
-      renderer.clear();
-      renderer.render(back, flat);
+      if (SHARES[pace.step] < 1) {
+        renderer.setRenderTarget(small);
+        renderer.render(back, flat);
+        renderer.setRenderTarget(null);
+        renderer.clear();
+        renderer.render(blit, flat);
+      } else {
+        renderer.clear();
+        renderer.render(back, flat);
+      }
+      if (u.uPayload.value > u.uLineTop.value) renderer.render(lines, flat);
       renderer.clearDepth();
       renderer.render(front, camera);
       if (!ready) {
@@ -287,18 +332,7 @@ export function World() {
         document.documentElement.dataset.world = "on";
       }
 
-      // step the resolution down if this device cannot keep up
-      if (intro === 1 && quality < ratios.length - 1) {
-        frames++;
-        slow += dt > 0.024 ? 1 : 0;
-        if (frames === 90) {
-          if (slow > 45) {
-            quality++;
-            resize();
-          }
-          frames = slow = 0;
-        }
-      }
+      if (intro === 1 && pace.frame(dt)) share();
     };
 
     const onPointer = (e: PointerEvent) => {
@@ -312,6 +346,17 @@ export function World() {
     const ro = new ResizeObserver(() => measure());
     ro.observe(document.body);
     addEventListener("resize", resize);
+    // moving the window to a sharper display changes the pixel ratio without a resize
+    let density = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    const onDensity = () => {
+      density.removeEventListener("change", onDensity);
+      density = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      density.addEventListener("change", onDensity);
+      resize();
+    };
+    density.addEventListener("change", onDensity);
+    const onShow = () => pace.restart();
+    document.addEventListener("visibilitychange", onShow);
     addEventListener("pointermove", onPointer, { passive: true });
     document.fonts?.ready.then(measure);
     const off = onTick(1, tick);
@@ -319,8 +364,11 @@ export function World() {
       off();
       ro.disconnect();
       removeEventListener("resize", resize);
+      density.removeEventListener("change", onDensity);
+      document.removeEventListener("visibilitychange", onShow);
       removeEventListener("pointermove", onPointer);
       delete document.documentElement.dataset.world;
+      small.dispose();
       renderer?.dispose();
     };
   }, []);

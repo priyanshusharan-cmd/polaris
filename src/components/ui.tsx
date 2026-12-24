@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { Lock } from "lucide-react";
-import { photo, srcSet } from "@/data/photos";
+import { photo, sizesFor, srcSet } from "@/data/photos";
 import type { Resource, ResourceStatus } from "@/lib/types";
 import { statusLabel, statusTone } from "@/lib/workflow";
 import { StatusMark } from "./status-mark";
@@ -30,21 +30,25 @@ export function Photo({
   alt = "",
   className,
   sizes = "(max-width: 768px) 100vw, 50vw",
+  ratio = 4 / 3,
   eager,
   shared,
 }: {
   base: string;
   alt?: string;
   className?: string;
+  /** How wide the box is, as in the `sizes` attribute */
   sizes?: string;
+  /** The box's width over its height. The picture is cropped to it, so this decides how large a copy is needed */
+  ratio?: number;
   eager?: boolean;
   /** Carries over to the next page when it shows the same picture */
   shared?: boolean;
 }) {
   return (
-    <div className={clsx("overflow-hidden rounded-[var(--radius-sm)] bg-ground-2", className)} data-shared={shared ? "" : undefined}>
+    <div className={clsx("overflow-hidden rounded-[var(--radius-sm)] bg-ground-2", className)} style={{ aspectRatio: ratio }} data-shared={shared ? "" : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photo(base, 960)} srcSet={srcSet(base)} sizes={sizes} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-[1.035]" />
+      <img src={photo(base, 960)} srcSet={srcSet(base)} sizes={sizesFor(base, sizes, ratio)} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-[1.035]" />
     </div>
   );
 }

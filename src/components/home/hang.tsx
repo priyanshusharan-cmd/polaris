@@ -1,4 +1,4 @@
-import { photo, srcSet } from "@/data/photos";
+import { photo, ratioOf, sizesFor, srcSet } from "@/data/photos";
 import { formatHeight } from "@/lib/strata";
 import type { Resource } from "@/lib/types";
 import { MoveLink } from "../transition";
@@ -38,7 +38,7 @@ export function Hang({
         {r.cover && (
           <div className="hang-photo" style={{ aspectRatio: ratio }} data-shared>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo(r.cover, 960)} srcSet={srcSet(r.cover)} sizes={`(max-width: 1023px) 74vw, ${w}vw`} alt="" loading="lazy" decoding="async" />
+            <img src={photo(r.cover, 960)} srcSet={srcSet(r.cover)} sizes={sizesFor(r.cover, `(max-width: 1023px) 67vw, ${w}vw`, ratioOf(ratio))} alt="" loading="lazy" decoding="async" />
           </div>
         )}
         <div className="hang-text pt-4">

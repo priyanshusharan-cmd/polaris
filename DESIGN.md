@@ -26,6 +26,7 @@ Anek Latin and Anek Devanagari, by the Indian foundry Ek Type, for everything. I
 - [`world/shader.ts`](src/components/world/shader.ts) paints the section. The four boundaries arrive as screen positions measured from the page, so layers and content always meet.
 - [`world/instruments.ts`](src/components/world/instruments.ts) builds the four instruments. Each is clipped to its own layer, which is how one becomes the next.
 - [`world/world.tsx`](src/components/world/world.tsx) reads the page and runs the frame.
+- [`world/governor.ts`](src/components/world/governor.ts) lets the backdrop go soft on a slow device and brings it back. The line and the instruments are always drawn at the screen's own resolution.
 
 | Attribute | Meaning |
 |---|---|

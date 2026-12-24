@@ -70,7 +70,7 @@ function Group({ title, items, empty, ahead }: { title: string; items: Activity[
                 <p className="mt-2 max-w-[58ch] text-ink-2">{a.summary}</p>
                 {ahead ? <button type="button" className="btn btn-ghost mt-4 min-h-[42px]" onClick={() => calendar(a)}>Add to calendar</button> : a.audience && <p className="mt-2 text-ink-3">{a.audience.toLocaleString("en-IN")} people came</p>}
               </div>
-              <Photo base={coverOf(a)} className="aspect-[4/3] max-md:order-first" sizes="(max-width: 767px) 100vw, 280px" shared />
+              <Photo base={coverOf(a)} className="max-md:order-first" sizes="(max-width: 767px) 100vw, 280px" shared />
             </motion.li>
           ))}
         </AnimatePresence>

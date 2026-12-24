@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Dialog } from "@/components/dialog";
 import { Choices, formatDate, Kind, Loading, PageHeader, Photo } from "@/components/ui";
 import { MoveLink } from "@/components/transition";
-import { photo } from "@/data/photos";
+import { photo, ratioOf, srcSet } from "@/data/photos";
 import { formatHeight } from "@/lib/strata";
 import { usePolaris } from "@/lib/store";
 import type { Resource } from "@/lib/types";
@@ -14,6 +14,8 @@ import { coverOf, creditOf } from "@/components/archive/shared";
 
 type Filter = "all" | "photo" | "film";
 const ratios = ["4 / 5", "1 / 1", "3 / 4", "16 / 11", "4 / 5", "5 / 4", "3 / 4"];
+/** Width of the picture in the viewer */
+const STAGE = "(max-width: 1023px) calc(100vw - 32px), calc(100vw - 460px)";
 const isFilm = (r: Resource) => r.type === "media" && r.kind === "video";
 
 /** Grow the tile into the viewer and shrink it back, where the browser can. */
@@ -51,7 +53,14 @@ export function GalleryView() {
   const index = shown.findIndex((r) => r.id === openId);
   const r = shown[index];
 
-  const open = (id: string) => morph(() => tiles.current.get(id), () => stage.current, () => setOpenId(id));
+  const open = async (id: string) => {
+    // have the large copy ready, so the tile grows into a picture and not into an empty frame
+    const img = new Image();
+    img.sizes = STAGE;
+    img.srcset = srcSet(coverOf(shown.find((x) => x.id === id)!));
+    await Promise.race([img.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 400))]);
+    morph(() => tiles.current.get(id), () => stage.current, () => setOpenId(id));
+  };
   const close = useCallback(() => morph(() => stage.current, () => tiles.current.get(openId ?? ""), () => setOpenId(null)), [openId]);
   const step = useCallback((d: number) => setOpenId((id) => shown[(shown.findIndex((x) => x.id === id) + d + shown.length) % shown.length]?.id ?? null), [shown]);
 
@@ -85,9 +94,9 @@ export function GalleryView() {
         <section className="wrap pt-12" aria-label="Pictures">
           <div className="tiles" key={filter}>
             {shown.map((x, i) => (
-              <button key={x.id} type="button" onClick={() => open(x.id)} className="tile group" aria-label={`Open ${x.title}`}>
-                <div ref={(el) => void (el ? tiles.current.set(x.id, el) : tiles.current.delete(x.id))} style={{ aspectRatio: ratios[i % ratios.length] }}>
-                  <Photo base={coverOf(x)} className="h-full" sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" eager={i < 3} />
+              <button key={x.id} type="button" onClick={() => void open(x.id)} className="tile group" aria-label={`Open ${x.title}`}>
+                <div ref={(el) => void (el ? tiles.current.set(x.id, el) : tiles.current.delete(x.id))}>
+                  <Photo base={coverOf(x)} ratio={ratioOf(ratios[i % ratios.length])} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" eager={i < 3} />
                 </div>
                 <span className="tile-name">{x.title}</span>
               </button>
@@ -102,7 +111,7 @@ export function GalleryView() {
             <div className="grid min-h-0 flex-1 place-items-center p-4 pt-20 lg:p-10">
               <div ref={stage} className="max-h-full max-w-full overflow-hidden rounded-[var(--radius-sm)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo(coverOf(r), 1280)} alt={r.title} className="max-h-[56dvh] max-w-full object-contain lg:max-h-[calc(100dvh-80px)]" />
+                <img src={photo(coverOf(r), 1280)} srcSet={srcSet(coverOf(r))} sizes={STAGE} alt={r.title} className="max-h-[56dvh] max-w-full object-contain lg:max-h-[calc(100dvh-80px)]" />
               </div>
             </div>
             <div className="flex flex-col p-6 lg:justify-end lg:p-10 lg:pl-0" aria-live="polite">

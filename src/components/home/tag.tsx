@@ -13,9 +13,11 @@ export function Tag() {
     () =>
       onTick(2, () => {
         const wide = world.W >= 1024;
-        box.current!.style.transform = wide
-          ? `translate3d(${world.lineX + 13}px, ${world.H * 0.27 - 40}px, 0)`
-          : `translate3d(${world.W - 12}px, ${world.H * 0.24 - 42}px, 0) translateX(-100%)`;
+        // whole device pixels only: between them, the browser smears the words
+        const px = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
+        const x = wide ? world.lineX + 13 : world.W - 12 - box.current!.offsetWidth;
+        const y = wide ? world.H * 0.27 - 40 : world.H * 0.24 - 42;
+        box.current!.style.transform = `translate3d(${px(x)}px, ${px(y)}px, 0)`;
         const n = world.layer === "surface" ? "0 m" : formatHeight(world.height, true);
         if (num.current!.textContent !== n) num.current!.textContent = n;
       }),

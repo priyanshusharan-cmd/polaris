@@ -48,7 +48,7 @@ export function ReviewBoard() {
                 {g.list.map((r) => (
                   <motion.li key={r.id} layout={!reduce} layoutId={reduce ? undefined : `card-${r.id}`} transition={{ type: "spring", duration: 0.6, bounce: 0.12 }} className="border-b-[1.5px] border-line">
                     <button type="button" onClick={() => setOpenId(r.id)} className="group block w-full py-4 text-left">
-                      <Photo base={coverOf(r)} className="aspect-[16/9]" sizes="280px" />
+                      <Photo base={coverOf(r)} ratio={16 / 9} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 420px" />
                       <span className="label mt-3 block text-[18px] leading-[1.18] [overflow-wrap:anywhere]"><span className="hang-title group-hover:!bg-[length:100%_1.5px]">{r.title}</span></span>
                       <span className="mt-1 block text-[16px] text-ink-3"><Kind r={r} />, {formatHeight(r.heightM)}</span>
                     </button>
@@ -125,7 +125,7 @@ function Sheet({ r, onClose }: { r: Resource; onClose: () => void }) {
       <StatusChip status={r.status} />
       <h2 className="display mt-3 pr-8 text-[clamp(28px,3vw,40px)] !leading-none [overflow-wrap:anywhere]">{r.title}</h2>
       <p className="mt-4 text-[18px] text-ink-2">{r.summary}</p>
-      <Photo base={coverOf(r)} className="mt-6 aspect-[16/8]" sizes="560px" />
+      <Photo base={coverOf(r)} className="mt-6" ratio={2} sizes="560px" />
       <dl className="mt-6 grid grid-cols-[110px_minmax(0,1fr)] gap-x-5 gap-y-2.5">
         {[
           ["Type", <Kind key="k" r={r} />],

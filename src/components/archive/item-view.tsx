@@ -120,9 +120,9 @@ function Record({ r, all }: { r: Resource; all: Resource[] }) {
         <div className="min-w-0">
           <div style={{ viewTransitionName: "record" }} className="overflow-hidden rounded-[var(--radius-sm)]">
             {r.type === "media" && r.src ? (
-              <video className="aspect-[16/9] w-full bg-[#071838] object-cover" src={BASE + r.src} poster={photo(coverOf(r), 1280)} controls playsInline preload="metadata" />
+              <video className="aspect-[16/9] w-full bg-[#071838] object-cover" src={BASE + r.src} poster={photo(coverOf(r), 1920)} controls playsInline preload="metadata" />
             ) : (
-              <Photo base={coverOf(r)} alt="" className="aspect-[16/9]" sizes="(max-width: 1023px) 100vw, 900px" eager />
+              <Photo base={coverOf(r)} alt="" ratio={16 / 9} sizes="(max-width: 1023px) 100vw, 940px" eager />
             )}
           </div>
           <p className="mt-9 max-w-[58ch] text-[clamp(20px,1.7vw,25px)] leading-[1.42]">{r.summary}</p>
@@ -168,7 +168,7 @@ function Record({ r, all }: { r: Resource; all: Resource[] }) {
           <ul className="mt-6 border-t-[1.5px] border-line">
             {related.map((x) => (
               <li key={x.id} className="record group">
-                <Photo base={coverOf(x)} className="aspect-[4/3]" sizes="180px" shared />
+                <Photo base={coverOf(x)} sizes="180px" shared />
                 <div className="min-w-0">
                   <h3 className="label text-[clamp(20px,1.8vw,27px)] leading-[1.14]">
                     <MoveLink href={`/archive/item/?id=${encodeURIComponent(x.id)}`} shared=".record" className="after:absolute after:inset-0"><span className="hang-title">{x.title}</span></MoveLink>

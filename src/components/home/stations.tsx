@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { photo, photos, srcSet } from "@/data/photos";
+import { photo, photos, sizesFor, srcSet } from "@/data/photos";
 import { stations } from "@/data/stations";
 import { StationArt } from "./station-art";
 
@@ -65,7 +65,7 @@ export function Stations() {
           <div key={active} className="grid max-w-[76%] gap-8 lg:max-w-[57%] lg:grid-cols-[1fr_1.150fr] lg:gap-12">
             <div className="overflow-hidden rounded-[var(--radius-sm)]" style={{ animation: "unroll .8s var(--ease-out) both" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo(s.base, 960)} srcSet={srcSet(s.base)} sizes="(max-width: 1023px) 74vw, 27vw" alt="" className="aspect-[4/3] h-full w-full object-cover" />
+              <img src={photo(s.base, 960)} srcSet={srcSet(s.base)} sizes={sizesFor(s.base, "(max-width: 1023px) 74vw, 27vw", 4 / 3)} alt="" className="aspect-[4/3] h-full w-full object-cover" />
             </div>
             <div className="rise">
               <h3 className="display text-[clamp(38px,4.200vw,66px)]">
